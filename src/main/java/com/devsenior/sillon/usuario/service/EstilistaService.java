@@ -8,7 +8,6 @@ import com.devsenior.sillon.compartido.config.NegocioProperties;
 import com.devsenior.sillon.compartido.excepcion.PagoRequeridoException;
 import com.devsenior.sillon.compartido.excepcion.RecursoNoEncontradoException;
 import com.devsenior.sillon.compartido.excepcion.ReglaNegocioException;
-import com.devsenior.sillon.salon.model.Plan;
 import com.devsenior.sillon.salon.model.Salon;
 import com.devsenior.sillon.salon.service.SalonService;
 import com.devsenior.sillon.servicio.model.Servicio;
@@ -25,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -155,11 +155,17 @@ public class EstilistaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el estilista con id " + estilistaId));
     }
 
+    /** R9: solo el plan SOLO limita los estilistas activos. GRATIS y EQUIPO no tienen límite. */
     private void validarCupoDelPlan(Salon salon) {
+        OptionalInt maximo = negocio.maxEstilistas(salon.getPlan());
+        if (maximo.isEmpty()) {
+            return;
+        }
         long activos = usuarioRepository.countBySalonIdAndRolAndActivoTrue(salon.getId(), Rol.ESTILISTA);
-        if (salon.getPlan() == Plan.GRATIS && activos >= negocio.limiteEstilistasGratis()) {
-            throw new PagoRequeridoException("El plan GRATIS permite máximo "
-                    + negocio.limiteEstilistasGratis() + " estilistas activos. Pásate al plan PRO para agregar más");
+        if (activos >= maximo.getAsInt()) {
+            throw new PagoRequeridoException("El plan Solo incluye " + maximo.getAsInt()
+                    + (maximo.getAsInt() == 1 ? " estilista activo" : " estilistas activos")
+                    + ". Pásate al plan Equipo para agregar más");
         }
     }
 

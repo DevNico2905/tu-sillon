@@ -1,6 +1,6 @@
 # ADR-0009 · Webhooks de Stripe: firma con stripe-java, lectura con Jackson
 
-- **Estado:** Aceptada
+- **Estado:** Reemplazada por ADR-0013
 - **Fecha:** 2026-11-18 (entrega del curso)
 
 ## Contexto

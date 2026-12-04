@@ -23,9 +23,9 @@ public class ConfiguracionSwagger {
                         .title("Sillón API")
                         .version("1.0")
                         .description("Agenda inteligente para barberías y salones de belleza: SaaS multi-inquilino "
-                                + "con pagos en Stripe (modo prueba) e IA con créditos. "
+                                + "con planes Gratis, Solo y Equipo, e IA con uso justo en los planes pagos. "
                                 + "Para las rutas protegidas: regístrate o inicia sesión en 1 Autenticación, "
-                                + "copie el token y péguelo en Authorize."))
+                                + "copia el token y pégalo en Authorize."))
                 .components(new Components()
                         .addSecuritySchemes(ESQUEMA_SEGURIDAD, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

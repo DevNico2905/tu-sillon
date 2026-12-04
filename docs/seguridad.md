@@ -9,9 +9,9 @@
 | Sesiones | Robo de token por XSS | Access token corto (15 min) solo en memoria; refresh token en cookie `httpOnly` |
 | Sesiones | Robo del refresh token | Rotación en cada uso y detección de reuso que revoca la sesión completa |
 | Sesiones | CSRF sobre `/refresh` | Cookie `SameSite=Strict` + lista blanca de CORS |
-| Créditos de IA | Agotarlos desde el chat público | Rate limit por IP y **por salón**, para que rotar IPs no sirva |
+| Cupo de IA | Agotarlo desde el chat público | Rate limit por IP y **por salón**, para que rotar IPs no sirva |
 | Agenda | Llenarla con reservas falsas | Rate limit por IP y por salón en reservas |
-| Pagos | Webhooks falsificados o repetidos | Firma de Stripe verificada e idempotencia por id de evento |
+| Pagos | Webhooks falsificados o repetidos | Firma del evento de Wompi verificada e idempotencia por id de evento (B15) |
 | Firma de tokens | Secreto conocido o débil | Secreto obligatorio de 32 caracteres o más, sin valor por defecto, validado al arrancar |
 | Servidor | Ejecución remota tras una vulnerabilidad | Contenedor sin root, `.jar` de solo lectura |
 | Dependencias | Vulnerabilidades conocidas | Dependabot semanal + CI |
@@ -96,8 +96,8 @@ Ver [ADR-0008](adr/0008-configuracion-segura-por-defecto.md) y [`configuracion.m
 
 ## Pagos
 
-- El webhook verifica la firma `Stripe-Signature` sobre el cuerpo **crudo**, con una tolerancia de 300 segundos. Sin firma o con firma inválida: 400.
-- Idempotencia: el id de cada evento se guarda en `eventos_stripe`, en la misma transacción que el efecto. Si llega repetido, no cambia nada.
+- Stripe se retiró en el B14. Con el B15, el webhook de Wompi verificará la firma del evento con el secreto de eventos y será idempotente por id de evento, en la misma transacción que el efecto.
+- Los datos de la tarjeta van del navegador directo a Wompi: nunca pasan por la API de Sillón.
 - El precio lo decide el backend: el cliente nunca envía montos ni ids de precio (R22).
 
 ## IA

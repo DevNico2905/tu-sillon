@@ -14,7 +14,7 @@ Sillón es una imagen Docker y corre en cualquier plataforma de contenedores (Re
 2. **Variables de entorno:** todas las marcadas como obligatorias en [`configuracion.md`](configuracion.md#variables-de-entorno-de-producción), con `SPRING_PROFILES_ACTIVE=prod`.
 3. **Red:** el contenedor **solo** debe recibir tráfico del proxy o balanceador de la plataforma, nunca directamente de internet. La IP real del cliente depende de esto ([ADR-0007](adr/0007-ip-real-con-forward-headers-native.md)).
 4. **Dominio:** la API y el frontend en el mismo sitio (`api.dominio.com` y `app.dominio.com`), con HTTPS en los dos. Sin esto, la cookie de sesión no funciona en Safari.
-5. **Stripe:** destino de webhook hacia `https://api.dominio.com/api/pagos/webhook` (ver [`integraciones.md`](integraciones.md#configuración-en-producción)).
+5. **Pagos:** con el B15, el webhook de Wompi apuntará a `https://api.dominio.com/api/pagos/webhook` (ver [`integraciones.md`](integraciones.md#pagos-wompi)).
 6. **Verificación después del despliegue:**
    ```bash
    API=https://api.dominio.com
@@ -59,7 +59,7 @@ update sesiones_refresco set revocado_en = now() where revocado_en is null;
 
 Todos los usuarios tendrán que volver a iniciar sesión.
 
-### Llaves de Stripe o Gemini
+### Llaves de Wompi o Gemini
 
 Genera la nueva en el panel del proveedor, reemplázala en la plataforma, redespliega y **solo entonces** revoca la anterior.
 
@@ -111,14 +111,6 @@ Busca en el log la primera línea con `Caused by`:
 - **Se pierde al tener varias pestañas abiertas:** si pasa a menudo, sube `sillon.sesion.segundos-gracia`. El front también debe evitar varios refrescos en paralelo (un solo refresh en curso).
 - En los logs, `Reuso de refresh token: se revoca la familia …` indica un reuso **fuera** de la ventana de gracia: un posible robo o un front que guarda cookies viejas.
 
-### Los webhooks de Stripe fallan
-
-| Síntoma | Causa probable |
-|---|---|
-| 400 en todos | `STRIPE_SECRETO_WEBHOOK` equivocado. El de `stripe listen` no sirve en producción |
-| 400 intermitentes | El reloj del servidor está desfasado más de 300 s |
-| 200 pero el plan no cambia | El evento no trae `payment_status = paid`, o falta la metadata `salonId`/`tipo` |
-| `procesado: false` | Es un evento repetido: es lo esperado |
 
 ### La IA responde 503
 

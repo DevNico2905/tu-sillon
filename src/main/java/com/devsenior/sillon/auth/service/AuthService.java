@@ -52,7 +52,7 @@ public class AuthService {
         this.limitador = limitador;
     }
 
-    /** Crea el salón (GRATIS, créditos de cortesía, horario por defecto) y su dueño en una sola transacción. */
+    /** Crea el salón (GRATIS, sin cupo de IA, horario por defecto) y su dueño en una sola transacción. */
     @Transactional
     public SesionIniciada registrar(RegistroRequest request) {
         String email = normalizarCorreo(request.email());
@@ -67,7 +67,7 @@ public class AuthService {
         salon.setDireccion(request.direccion().trim());
         salon.setTelefono(request.telefono().trim());
         salon.setPlan(Plan.GRATIS);
-        salon.setCreditosIa(negocio.creditosRegistro());
+        salon.setCreditosIa(negocio.cupoIa(Plan.GRATIS));
         salon.setConfiguracion(ConfiguracionSalon.porDefecto());
         salonRepository.save(salon);
 
