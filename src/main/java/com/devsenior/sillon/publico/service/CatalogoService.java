@@ -3,6 +3,7 @@ package com.devsenior.sillon.publico.service;
 import com.devsenior.sillon.publico.dto.CatalogoResponse;
 import com.devsenior.sillon.publico.dto.EstilistaPublicoResponse;
 import com.devsenior.sillon.salon.model.ConfiguracionSalon;
+import com.devsenior.sillon.salon.model.Plan;
 import com.devsenior.sillon.salon.model.Salon;
 import com.devsenior.sillon.salon.service.SalonService;
 import com.devsenior.sillon.servicio.dto.ServicioResponse;
@@ -51,7 +52,7 @@ public class CatalogoService {
         ConfiguracionSalon horario = salon.getConfiguracion();
         return new CatalogoResponse(salon.getNombre(), salon.getSlug(), salon.getCiudad(), salon.getDireccion(),
                 salon.getTelefono(), horario.descripcion(), horario.getHoraApertura(), horario.getHoraCierre(),
-                horario.isAbreDomingos(), servicios, estilistas);
+                horario.isAbreDomingos(), servicios, estilistas, salon.getPlan() != Plan.GRATIS);
     }
 
     /**

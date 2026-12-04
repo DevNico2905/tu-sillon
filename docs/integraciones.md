@@ -1,65 +1,24 @@
 # Integraciones externas
 
-## Stripe
+## Pagos: Wompi
 
-Sillón cobra a los **salones** (no a sus clientes): una suscripción PRO mensual y paquetes de créditos de IA de pago único. Cobrarle al cliente final requeriría Stripe Connect y está fuera de alcance.
+Sillón le cobra a los **salones** su plan (Solo o Equipo, mensual o anual) con Wompi, la pasarela de Bancolombia. Se eligió por su tarifa, porque acepta personas naturales y porque permite cobrar automáticamente a tarjeta **y a Nequi** ([ADR-0013](adr/0013-planes-propios-y-wompi.md)).
 
-### Flujo de compra
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant D as Dueño (front)
-    participant A as Sillón API
-    participant S as Stripe
-
-    D->>A: POST /api/pagos/suscripcion
-    A->>A: ¿ya es PRO? → 409 (antes de llamar a Stripe)
-    A->>S: crea sesión de Checkout (precio decidido por el backend,<br/>metadata salonId y tipo)
-    S-->>A: id + url
-    A-->>D: { sesionId, urlPago }
-    D->>S: paga en la página de Stripe
-    S-->>D: redirige a /api/pagos/resultado?estado=exito
-    S->>A: POST /api/pagos/webhook (checkout.session.completed, firmado)
-    A->>A: verifica firma → ¿evento repetido? → aplica efecto
-    A-->>S: 200 { recibido, procesado }
-```
-
-**El dueño no tiene el plan PRO cuando vuelve de Stripe: lo tiene cuando llega el webhook.** Normalmente llega en segundos. El front debe consultar `/api/salon` en vez de asumir el resultado por la URL de retorno.
-
-### Webhook
-
-| Evento | Efecto |
+| Ticket | Qué agrega |
 |---|---|
-| `checkout.session.completed` con `payment_status = paid` y tipo `SUSCRIPCION_PRO` | Plan PRO, guarda el id de la suscripción, +300 créditos |
-| Mismo evento, tipo `PAQUETE_CREDITOS` | +200 créditos |
-| `customer.subscription.deleted` | Vuelve a GRATIS **conservando** los créditos |
+| B14 | Planes, precios y cupo de IA en el backend. Se retira Stripe |
+| B15 | Fuente de pago (tarjeta o Nequi), primer cobro, webhook firmado e idempotente, historial de cobros |
+| B16 | Renovación automática: tarea diaria, reintentos los días 1, 3 y 5, 7 días de gracia y paso a Gratis |
 
-Garantías:
+Wompi no tiene motor de suscripciones: guarda el medio de pago y cobra cuando Sillón se lo pide. El ciclo de renovación es de Sillón.
 
-1. **Firma:** `Webhook.Signature.verifyHeader` sobre el cuerpo **crudo** (un `String`), con una tolerancia de 300 s. Cualquier conversión previa del cuerpo rompería la firma.
-2. **Lectura con Jackson y no con los modelos de Stripe:** el `api_version` de los eventos puede no coincidir con el de la librería y el objeto llegaría vacío ([ADR-0009](adr/0009-webhooks-stripe-firma-y-jackson.md)).
-3. **Idempotencia:** el id del evento se guarda en `eventos_stripe` **en la misma transacción** que el efecto. Stripe reintenta los webhooks; un evento repetido responde `procesado: false` sin cambiar nada.
-
-### Probar pagos en local
-
-```bash
-stripe listen --events checkout.session.completed,customer.subscription.deleted \
-  --forward-to localhost:8080/api/pagos/webhook
-```
-
-Copia el `whsec_` que imprime en `sillon.stripe.secreto-webhook` de tu `secrets.properties`. Es **distinto** del secreto del destino de webhook de producción. Tarjeta de prueba: `4242 4242 4242 4242`, con cualquier fecha futura y cualquier CVC.
-
-### Configuración en producción
-
-1. Crea en Stripe los dos precios (suscripción mensual y pago único) y pon sus ids en `STRIPE_PRECIO_PRO` y `STRIPE_PRECIO_CREDITOS`.
-2. Crea un destino de webhook apuntando a `https://<tu-api>/api/pagos/webhook` con los dos eventos de la tabla, y pon su `whsec_` en `STRIPE_SECRETO_WEBHOOK`.
+**El anticipo de una cita no pasa por Sillón:** el cliente le paga a la llave Bre-B del salón y el dueño lo marca como recibido. Así Sillón no maneja dinero de terceros.
 
 ---
 
 ## Inteligencia artificial
 
-Dos funciones: **recordatorios** (el dueño los pide para una cita) y **chatbot** (público, en la página del salón). Cada respuesta cuesta **1 crédito** del salón.
+Dos funciones: **recordatorios** (el dueño los pide para una cita) y **chatbot** (público, en la página del salón). Solo están en los planes pagos, y cada respuesta gasta **1 unidad del cupo de IA** del mes (R46).
 
 ### Proveedores y fallback
 
@@ -77,11 +36,12 @@ flowchart LR
 - **Sin llave configurada:** el proveedor falla sin hacer la llamada HTTP.
 - **Factura:** cada respuesta incluye proveedor, modelo, tokens y costo estimado en USD, calculado con los precios por millón de tokens de la configuración.
 
-### Créditos
+### Cupo de IA
 
-1. Se **verifica** que el salón tenga créditos **antes** de llamar a la IA (402 si no tiene).
+1. Se **verifica** que el plan incluya IA y que quede cupo **antes** de llamar a la IA (402 si no).
 2. Se **consumen** solo si la IA respondió, con `UPDATE salones SET creditos_ia = creditos_ia - 1 WHERE id = ? AND creditos_ia > 0`: atómico y nunca negativo.
-3. Si la IA responde un JSON inválido, el crédito **ya se consumió** (502): la IA sí trabajó y costó tokens.
+3. Si la IA responde un JSON inválido, la unidad **ya se consumió** (502): la IA sí trabajó y costó tokens.
+4. El 1 de cada mes se renueva el cupo completo de cada plan: 1.000 respuestas en Solo y 3.000 en Equipo.
 
 ### Prompts
 
@@ -101,4 +61,4 @@ Viven en `src/main/resources/prompts/` y se cargan con `BibliotecaPrompts`. Nunc
 
 ### Costos
 
-Con los precios de la configuración (0.30 USD de entrada y 2.50 USD de salida por millón de tokens), un recordatorio o un mensaje de chat típico cuesta una fracción de centavo de dólar. La protección contra abuso no está en el precio por llamada, sino en los créditos por salón y en el rate limit por salón del chat (100 por hora).
+Con los precios de la configuración (0.30 USD de entrada y 2.50 USD de salida por millón de tokens), un recordatorio o un mensaje de chat típico cuesta una fracción de centavo de dólar. La protección contra abuso no está en el precio por llamada, sino en el cupo mensual por salón y en el rate limit por salón del chat (100 por hora).

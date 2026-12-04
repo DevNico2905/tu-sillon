@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Sillón · colección de pruebas",
-    "description": "Pruebas automáticas de la API de Sillón. Correr las carpetas 1 a 6 en orden con el Runner (entorno local o produccion). La carpeta 7 es manual: va después de pagar con la tarjeta 4242.\n\nVariable secretoWebhook: pon como Current value el whsec_ de stripe listen (local) o el del destino de Workbench (producción). Nunca la guardes con el valor real en el repositorio.",
+    "description": "Pruebas automáticas de la API de Sillón. Correr las carpetas 1 a 6 en orden con el Runner (entorno local o produccion).\n\nVariable tokenAdmin: la carpeta 5 asigna un plan pago con un usuario ADMIN (el primer ADMIN se crea cambiando el rol en la base de datos). Pon su access token como Current value. Nunca lo guardes en el repositorio.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -285,7 +285,7 @@
           }
         },
         {
-          "name": "Mi salón (plan GRATIS y 10 créditos)",
+          "name": "Mi salón (plan GRATIS, sin IA)",
           "event": [
             {
               "listen": "test",
@@ -294,7 +294,7 @@
                 "exec": [
                   "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
-                  "pm.test(\"Nace en plan GRATIS con créditos de cortesía\", () => { pm.expect(r.plan).to.eql(\"GRATIS\"); pm.expect(r.creditosIa).to.eql(10); });"
+                  "pm.test(\"Nace en plan GRATIS, sin cupo de IA ni periodo\", () => { pm.expect(r.plan).to.eql(\"GRATIS\"); pm.expect(r.creditosIa).to.eql(0); pm.expect(r.periodo).to.eql(null); pm.expect(r.vigenteHasta).to.eql(null); });"
                 ]
               }
             }
@@ -693,58 +693,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nombre\": \"Sara Mejía\",\n  \"email\": \"sara.{{sufijo}}@navaja.co\",\n  \"password\": \"sara123456\",\n  \"servicioIds\": [\n    \"{{servicioCorteId}}\"\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Tercer estilista en plan GRATIS → 402",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 402\", () => pm.response.to.have.status(402));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/estilistas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "estilistas"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Luis Pérez\",\n  \"email\": \"luis.{{sufijo}}@navaja.co\",\n  \"password\": \"luis123456\",\n  \"servicioIds\": [\n    \"{{servicioCorteId}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2053,6 +2001,114 @@
       "name": "5. IA: recordatorio y chatbot",
       "item": [
         {
+          "name": "Plan Gratis: pedir un recordatorio → 402",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 402\", () => pm.response.to.have.status(402));",
+                  "pm.test(\"Explica que la IA es de los planes pagos\", () => pm.expect(pm.response.json().mensaje).to.include(\"planes Solo y Equipo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/{{citaSaraId}}/recordatorio",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "{{citaSaraId}}",
+                "recordatorio"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenA}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Asignar el plan Equipo al salón A (ADMIN)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() - 5 * 3600e3 + 30 * 864e5);",
+                  "pm.collectionVariables.set(\"vigenciaPrueba\", d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Queda en Equipo con el cupo de IA completo\", () => { pm.expect(r.plan).to.eql(\"EQUIPO\"); pm.expect(r.creditosIa).to.eql(3000); pm.expect(r.periodo).to.eql(\"MENSUAL\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/salones/{{salonIdA}}/plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "salones",
+                "{{salonIdA}}",
+                "plan"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"EQUIPO\",\n  \"periodo\": \"MENSUAL\",\n  \"vigenteHasta\": \"{{vigenciaPrueba}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Recordatorio con IA para la cita de Sara",
           "event": [
             {
@@ -2065,7 +2121,7 @@
                   "pm.test(\"Trae el mensaje y el teléfono del cliente\", () => { pm.expect(r.mensaje.length).to.be.above(20); pm.expect(r.telefonoCliente).to.eql(\"3102223344\"); });",
                   "pm.test(\"El mensaje menciona a Sara y la hora\", () => { pm.expect(r.mensaje).to.include(\"Sara\"); pm.expect(r.mensaje).to.include(\"10:30\"); });",
                   "pm.test(\"Trae la factura de la IA\", () => { pm.expect(r.factura.proveedor).to.be.a(\"string\"); pm.expect(r.factura.tokensEntrada).to.be.above(0); });",
-                  "pm.test(\"Descontó un crédito\", () => pm.expect(r.creditosRestantes).to.eql(9));"
+                  "pm.test(\"Descontó una unidad del cupo\", () => pm.expect(r.creditosRestantes).to.eql(2999));"
                 ]
               }
             }
@@ -2422,13 +2478,14 @@
             }
           }
         }
-      ]
+      ],
+      "description": "Desde el B14 la IA está solo en los planes pagos: esta carpeta comprueba el 402 en Gratis y luego asigna el plan Equipo con tokenAdmin."
     },
     {
-      "name": "6. Pagos con Stripe (modo prueba)",
+      "name": "6. Planes",
       "item": [
         {
-          "name": "Crear pago del plan PRO",
+          "name": "Planes publicados",
           "event": [
             {
               "listen": "test",
@@ -2436,128 +2493,33 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test(\"Devuelve la URL de pago de Stripe\", () => pm.expect(r.urlPago).to.match(/^https:\\/\\//));",
-                  "pm.collectionVariables.set(\"urlPagoPro\", r.urlPago);",
-                  "console.log(\"Abre esta URL y paga con la tarjeta de prueba 4242 4242 4242 4242:\", r.urlPago);"
+                  "const planes = pm.response.json();",
+                  "pm.test(\"Gratis, Solo y Equipo en ese orden\", () => pm.expect(planes.map(p => p.plan)).to.eql([\"GRATIS\", \"SOLO\", \"EQUIPO\"]));",
+                  "pm.test(\"Precios en pesos decididos por el backend\", () => { pm.expect(planes[1].precioMensual).to.eql(39900); pm.expect(planes[2].precioAnual).to.eql(799000); });",
+                  "pm.test(\"Solo permite 1 estilista y Equipo no tiene límite\", () => { pm.expect(planes[1].maxEstilistas).to.eql(1); pm.expect(planes[2].maxEstilistas).to.eql(null); });",
+                  "pm.test(\"Gratis no incluye IA\", () => pm.expect(planes[0].incluyeIa).to.eql(false));"
                 ]
               }
             }
           ],
           "request": {
-            "method": "POST",
+            "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/pagos/suscripcion",
+              "raw": "{{baseUrl}}/api/publico/planes",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "pagos",
-                "suscripcion"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
+                "publico",
+                "planes"
               ]
             }
           }
         },
         {
-          "name": "Crear pago del paquete de créditos",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Devuelve la URL de pago de Stripe\", () => pm.expect(pm.response.json().urlPago).to.match(/^https:\\/\\//));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/creditos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "creditos"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Webhook sin firma de Stripe → 400",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "webhook"
-              ]
-            },
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"id\": \"evt_falso\",\n  \"type\": \"checkout.session.completed\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Un estilista no puede pagar → 403",
+          "name": "Un dueño no puede asignarse un plan → 403",
           "event": [
             {
               "listen": "test",
@@ -2570,59 +2532,24 @@
             }
           ],
           "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/suscripcion",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "suscripcion"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenMateo}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Mi salón antes de pagar",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test(\"Sigue en plan GRATIS\", () => pm.expect(r.plan).to.eql(\"GRATIS\"));",
-                  "pm.collectionVariables.set(\"salonIdA\", r.id);",
-                  "pm.collectionVariables.set(\"creditosAntes\", r.creditosIa);"
-                ]
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
+            ],
             "url": {
-              "raw": "{{baseUrl}}/api/salon",
+              "raw": "{{baseUrl}}/api/admin/salones/{{salonIdA}}/plan",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "salon"
+                "admin",
+                "salones",
+                "{{salonIdA}}",
+                "plan"
               ]
             },
             "auth": {
@@ -2634,670 +2561,16 @@
                   "type": "string"
                 }
               ]
-            }
-          }
-        },
-        {
-          "name": "Webhook firmado: pagó el plan PRO",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const cuerpo = JSON.stringify({ id: \"evt_pro_\" + pm.collectionVariables.get(\"sufijo\"), object: \"event\", api_version: \"2026-09-30.endive\", type: \"checkout.session.completed\",",
-                  "  data: { object: { id: \"cs_test_\" + pm.collectionVariables.get(\"sufijo\"), object: \"checkout.session\", mode: \"subscription\", payment_status: \"paid\",",
-                  "    subscription: \"sub_\" + pm.collectionVariables.get(\"sufijo\"),",
-                  "    metadata: { salonId: String(pm.collectionVariables.get(\"salonIdA\")), tipo: \"SUSCRIPCION_PRO\" } } } });",
-                  "const t = Math.floor(Date.now() / 1000);",
-                  "const secreto = pm.variables.replaceIn(\"{{secretoWebhook}}\");",
-                  "const firma = CryptoJS.HmacSHA256(t + \".\" + cuerpo, secreto).toString(CryptoJS.enc.Hex);",
-                  "pm.collectionVariables.set(\"cuerpoWebhook\", cuerpo);",
-                  "pm.collectionVariables.set(\"firmaWebhook\", \"t=\" + t + \",v1=\" + firma);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Lo procesó\", () => pm.expect(pm.response.json().procesado).to.eql(true));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Stripe-Signature",
-                "value": "{{firmaWebhook}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "webhook"
-              ]
-            },
-            "auth": {
-              "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{{cuerpoWebhook}}",
+              "raw": "{\n  \"plan\": \"EQUIPO\",\n  \"periodo\": \"MENSUAL\",\n  \"vigenteHasta\": \"2099-01-01\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          }
-        },
-        {
-          "name": "El salón quedó en PRO con 300 créditos más",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test(\"Plan PRO\", () => pm.expect(r.plan).to.eql(\"PRO\"));",
-                  "pm.test(\"Sumó exactamente 300 créditos\", () => pm.expect(r.creditosIa).to.eql(Number(pm.collectionVariables.get(\"creditosAntes\")) + 300));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/salon",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "salon"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "El mismo evento repetido no se aplica dos veces",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const cuerpo = JSON.stringify({ id: \"evt_pro_\" + pm.collectionVariables.get(\"sufijo\"), object: \"event\", api_version: \"2026-09-30.endive\", type: \"checkout.session.completed\",",
-                  "  data: { object: { id: \"cs_test_\" + pm.collectionVariables.get(\"sufijo\"), object: \"checkout.session\", mode: \"subscription\", payment_status: \"paid\",",
-                  "    subscription: \"sub_\" + pm.collectionVariables.get(\"sufijo\"),",
-                  "    metadata: { salonId: String(pm.collectionVariables.get(\"salonIdA\")), tipo: \"SUSCRIPCION_PRO\" } } } });",
-                  "const t = Math.floor(Date.now() / 1000);",
-                  "const secreto = pm.variables.replaceIn(\"{{secretoWebhook}}\");",
-                  "const firma = CryptoJS.HmacSHA256(t + \".\" + cuerpo, secreto).toString(CryptoJS.enc.Hex);",
-                  "pm.collectionVariables.set(\"cuerpoWebhook\", cuerpo);",
-                  "pm.collectionVariables.set(\"firmaWebhook\", \"t=\" + t + \",v1=\" + firma);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Responde que no lo procesó\", () => pm.expect(pm.response.json().procesado).to.eql(false));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Stripe-Signature",
-                "value": "{{firmaWebhook}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "webhook"
-              ]
-            },
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{{cuerpoWebhook}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Los créditos no cambiaron con el evento repetido",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Siguen siendo los mismos\", () => pm.expect(pm.response.json().creditosIa).to.eql(Number(pm.collectionVariables.get(\"creditosAntes\")) + 300));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/salon",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "salon"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Ya en PRO: pedir otra vez la suscripción → 409",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 409\", () => pm.response.to.have.status(409));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/suscripcion",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "suscripcion"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Ya en PRO: se puede crear el tercer estilista",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/estilistas",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "estilistas"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\"nombre\": \"Luis Pérez\", \"email\": \"luis.{{sufijo}}@navaja.co\", \"password\": \"luis123456\", \"servicioIds\": [\"{{servicioCorteId}}\"]}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Webhook firmado: compró el paquete de créditos",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const cuerpo = JSON.stringify({ id: \"evt_paquete_\" + pm.collectionVariables.get(\"sufijo\"), object: \"event\", api_version: \"2026-09-30.endive\", type: \"checkout.session.completed\",",
-                  "  data: { object: { id: \"cs_test_paquete_\" + pm.collectionVariables.get(\"sufijo\"), object: \"checkout.session\", mode: \"payment\", payment_status: \"paid\",",
-                  "    subscription: null,",
-                  "    metadata: { salonId: String(pm.collectionVariables.get(\"salonIdA\")), tipo: \"PAQUETE_CREDITOS\" } } } });",
-                  "const t = Math.floor(Date.now() / 1000);",
-                  "const secreto = pm.variables.replaceIn(\"{{secretoWebhook}}\");",
-                  "const firma = CryptoJS.HmacSHA256(t + \".\" + cuerpo, secreto).toString(CryptoJS.enc.Hex);",
-                  "pm.collectionVariables.set(\"cuerpoWebhook\", cuerpo);",
-                  "pm.collectionVariables.set(\"firmaWebhook\", \"t=\" + t + \",v1=\" + firma);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Lo procesó\", () => pm.expect(pm.response.json().procesado).to.eql(true));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Stripe-Signature",
-                "value": "{{firmaWebhook}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "webhook"
-              ]
-            },
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{{cuerpoWebhook}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "El paquete sumó 200 créditos",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Sumó 200 más\", () => pm.expect(pm.response.json().creditosIa).to.eql(Number(pm.collectionVariables.get(\"creditosAntes\")) + 500));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/salon",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "salon"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Webhook con firma falsa → 400",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const cuerpo = JSON.stringify({ id: \"evt_paquete_\" + pm.collectionVariables.get(\"sufijo\"), object: \"event\", api_version: \"2026-09-30.endive\", type: \"checkout.session.completed\",",
-                  "  data: { object: { id: \"cs_test_paquete_\" + pm.collectionVariables.get(\"sufijo\"), object: \"checkout.session\", mode: \"payment\", payment_status: \"paid\",",
-                  "    subscription: null,",
-                  "    metadata: { salonId: String(pm.collectionVariables.get(\"salonIdA\")), tipo: \"PAQUETE_CREDITOS\" } } } });",
-                  "const t = Math.floor(Date.now() / 1000);",
-                  "const secreto = pm.variables.replaceIn(\"whsec_esta_no_es_la_firma\");",
-                  "const firma = CryptoJS.HmacSHA256(t + \".\" + cuerpo, secreto).toString(CryptoJS.enc.Hex);",
-                  "pm.collectionVariables.set(\"cuerpoWebhook\", cuerpo);",
-                  "pm.collectionVariables.set(\"firmaWebhook\", \"t=\" + t + \",v1=\" + firma);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Stripe-Signature",
-                "value": "{{firmaWebhook}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "webhook"
-              ]
-            },
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{{cuerpoWebhook}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Webhook firmado: canceló la suscripción",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const cuerpo = JSON.stringify({ id: \"evt_cancela_\" + pm.collectionVariables.get(\"sufijo\"), object: \"event\", api_version: \"2026-09-30.endive\", type: \"customer.subscription.deleted\",",
-                  "  data: { object: { id: \"sub_\" + pm.collectionVariables.get(\"sufijo\"), object: \"subscription\", status: \"canceled\" } } });",
-                  "const t = Math.floor(Date.now() / 1000);",
-                  "const secreto = pm.variables.replaceIn(\"{{secretoWebhook}}\");",
-                  "const firma = CryptoJS.HmacSHA256(t + \".\" + cuerpo, secreto).toString(CryptoJS.enc.Hex);",
-                  "pm.collectionVariables.set(\"cuerpoWebhook\", cuerpo);",
-                  "pm.collectionVariables.set(\"firmaWebhook\", \"t=\" + t + \",v1=\" + firma);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Lo procesó\", () => pm.expect(pm.response.json().procesado).to.eql(true));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Stripe-Signature",
-                "value": "{{firmaWebhook}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/pagos/webhook",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "pagos",
-                "webhook"
-              ]
-            },
-            "auth": {
-              "type": "noauth"
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{{cuerpoWebhook}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Después de cancelar: vuelve a GRATIS y conserva sus créditos",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test(\"Plan GRATIS\", () => pm.expect(r.plan).to.eql(\"GRATIS\"));",
-                  "pm.test(\"Conserva los créditos\", () => pm.expect(r.creditosIa).to.eql(Number(pm.collectionVariables.get(\"creditosAntes\")) + 500));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/salon",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "salon"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "7. Después de pagar (manual)",
-      "description": "Correr a mano DESPUÉS de abrir la urlPago de '6. Crear pago del plan PRO' (variable urlPagoPro) y pagar con la tarjeta 4242 4242 4242 4242. Necesita el webhook real de Stripe (stripe listen en local o el destino de Workbench en producción).",
-      "item": [
-        {
-          "name": "Después de pagar con la tarjeta 4242: mi salón",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test(\"Plan PRO y más de 300 créditos\", () => { pm.expect(r.plan).to.eql(\"PRO\"); pm.expect(r.creditosIa).to.be.above(300); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/salon"
-          }
-        },
-        {
-          "name": "Crear otro estilista (ya en PRO no hay límite)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Responde 201\", () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenA}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\"nombre\": \"Pablo Díaz\", \"email\": \"pablo.{{sufijo}}@navaja.co\", \"password\": \"pablo12345\", \"servicioIds\": [\"{{servicioCorteId}}\"]}"
-            },
-            "url": "{{baseUrl}}/api/estilistas"
           }
         }
       ]
@@ -3305,8 +2578,8 @@
   ],
   "variable": [
     {
-      "key": "secretoWebhook",
-      "value": "whsec_pon_aqui_tu_secreto",
+      "key": "tokenAdmin",
+      "value": "",
       "type": "string"
     }
   ]

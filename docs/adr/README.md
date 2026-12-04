@@ -14,10 +14,11 @@ Un ADR registra **una** decisión de arquitectura: el contexto, qué se decidió
 | [0006](0006-rate-limit-en-memoria-con-bucket4j.md) | Rate limit en memoria con Bucket4j | Aceptada |
 | [0007](0007-ip-real-con-forward-headers-native.md) | IP real del cliente con forward-headers-strategy=native | Aceptada |
 | [0008](0008-configuracion-segura-por-defecto.md) | Configuración segura por defecto y perfil prod | Aceptada |
-| [0009](0009-webhooks-stripe-firma-y-jackson.md) | Webhooks de Stripe: firma con stripe-java, lectura con Jackson | Aceptada |
+| [0009](0009-webhooks-stripe-firma-y-jackson.md) | Webhooks de Stripe: firma con stripe-java, lectura con Jackson | Reemplazada por ADR-0013 |
 | [0010](0010-ia-por-http-con-fallback-y-creditos-atomicos.md) | IA por HTTP, proveedores en cadena y créditos atómicos | Aceptada |
 | [0011](0011-github-flow-con-ci-obligatorio.md) | GitHub Flow con CI obligatorio | Aceptada |
 | [0012](0012-contenedor-sin-root.md) | Contenedor sin root | Aceptada |
+| [0013](0013-planes-propios-y-wompi.md) | Planes en pesos con renovación propia y cobro con Wompi | Aceptada |
 
 ## Cómo escribir uno nuevo
 

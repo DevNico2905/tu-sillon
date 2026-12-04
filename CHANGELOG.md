@@ -8,14 +8,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 - **B11 · `Retry-After` visible para el front:** CORS expone la cabecera, que el navegador ocultaba en las respuestas a otro origen. Sin ella, el front no podía mostrar la cuenta regresiva de un 429.
 
 ### Agregado
+- **B14 · Planes Gratis, Solo y Equipo (R45, R46):** precios en pesos en la configuración (Solo 39.900 y Equipo 79.900 al mes; el anual cuesta 10 meses), `GET /api/publico/planes`, `periodo` y `vigenteHasta` en el salón `chatIa` en el catálogo público y `PUT /api/admin/salones/{id}/plan` para asignar un plan a mano en pruebas, el piloto o soporte (R47). La IA queda solo en los planes pagos, con un cupo de uso justo que se renueva el 1 de cada mes ([ADR-0013](docs/adr/0013-planes-propios-y-wompi.md)).
 - **B13 · Editar los datos del salón (R44):** `PUT /api/salon` cambia nombre, ciudad, dirección y teléfono. El slug se conserva para no romper los enlaces públicos.
 - **B12 · Editar y desactivar estilistas (R43):** `PUT /api/estilistas/{id}` cambia nombre, servicios, estado y, si viene, la contraseña. No se puede desactivar a quien tiene citas pendientes o confirmadas por terminar (409). Desactivar o cambiar la contraseña cierra todas sus sesiones. La respuesta de estilistas agrega `servicioIds`.
 - **B7 · Cualquier estilista (R40):** `estilistaId` opcional en la disponibilidad y al agendar. Sin él, la disponibilidad une las horas de todos los estilistas que ofrecen el servicio y la reserva asigna al libre con menos citas ese día.
 - **B9 · Horario en el catálogo público (R42):** `GET /api/publico/salones/{slug}` agrega `horaApertura`, `horaCierre` y `abreDomingos`, para que la web bloquee días y horas cerradas sin interpretar el texto.
 
 ### Cambiado
+- **B14 · Límite de estilistas (R9):** ahora solo lo tiene el plan Solo (1 activo); Gratis y Equipo no tienen límite. Los salones PRO pasan a Equipo con 30 días de plan pagado (migración V2).
 - **B12 · Cupo del plan GRATIS (R9):** cuenta solo estilistas activos, así que desactivar a uno libera su cupo.
 - **B8 · Tono de tú (R41):** mensajes de error, de pago y el mensaje seguro del chatbot pasan a tú; los prompts del chatbot y del recordatorio piden tutear.
+
+### Eliminado
+- **B14 · Stripe:** se retiran la integración, la dependencia `stripe-java`, la tabla `eventos_stripe`, la columna `stripe_suscripcion_id` y los paquetes de créditos. El cobro pasa a Wompi en el B15.
 
 ### Documentación
 - Documentación completa del proyecto: `docs/` (arquitectura, seguridad, base de datos, configuración, integraciones, operación), ADRs, `CONTRIBUTING.md`, y `SPEC.md` y `AGENTS.md` versionados.

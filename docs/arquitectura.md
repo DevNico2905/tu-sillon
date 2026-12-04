@@ -17,15 +17,15 @@ flowchart LR
         R[Repositories]
     end
     DB[(PostgreSQL 17)]
-    STRIPE[Stripe]
+    WOMPI[Wompi<br/>desde el B15]
     IA1[Gemini<br/>formato OpenAI]
     IA2[Claude<br/>respaldo]
 
     WEB -->|HTTPS + Bearer / cookie| F
     PM --> F
     F --> C --> S --> R --> DB
-    S -->|Checkout| STRIPE
-    STRIPE -->|webhook firmado| C
+    S -->|cobro| WOMPI
+    WOMPI -->|webhook firmado| C
     S -->|RestClient| IA1
     S -.->|si falla| IA2
 ```
@@ -37,13 +37,13 @@ flowchart LR
 | `compartido` | Reloj (`Clock` Bogotá), propiedades del negocio, Swagger, formato único de error, rate limit (`limite/`), formato de fechas y moneda para Colombia |
 | `seguridad` | Cadena de Spring Security, CORS, filtro JWT, emisión y validación de JWT, usuario autenticado (`UsuarioPrincipal`) |
 | `auth` | Registro, login, sesiones de refresco (cookie), logout |
-| `salon` | Salón, configuración de horario, plan, créditos de IA, slug, administración |
+| `salon` | Salón, configuración de horario, planes y precios, cupo de IA, slug, administración |
 | `usuario` | Usuarios y estilistas (con los servicios que ofrecen) |
 | `servicio` | Catálogo de servicios del salón |
 | `cliente` | Clientes del salón (nacen al agendar) |
 | `cita` | Agenda: reglas de horario y cruces, transiciones de estado, disponibilidad, recordatorios con IA |
 | `publico` | Lo que ve el cliente final sin cuenta: catálogo, disponibilidad, reserva, chat |
-| `pago` | Stripe: sesiones de Checkout y webhooks |
+| `pago` | Wompi: fuentes de pago, cobros y webhooks (llega con el B15; Stripe se retiró en el B14) |
 | `chat` | Chatbot con IA y bandeja de solicitudes de contacto |
 | `ia` | Proveedores de IA, prompts, lectura de JSON y fallback entre proveedores |
 
@@ -111,12 +111,12 @@ Los servidores corren en UTC, pero el negocio vive en Colombia. Por eso existe u
 
 ## Funcionalidades con IA
 
-Toda funcionalidad con IA sigue el mismo orden (regla R28 de la SPEC), pensado para **no cobrar créditos por errores evitables** y **no mantener transacciones abiertas mientras la IA responde**:
+Toda funcionalidad con IA sigue el mismo orden (regla R28 de la SPEC), pensado para **no gastar cupo de IA por errores evitables** y **no mantener transacciones abiertas mientras la IA responde**:
 
 1. Validar lo que no depende de la IA. Por ejemplo, que la cita esté PENDIENTE o CONFIRMADA.
-2. Verificar que haya créditos: si no, 402, y la IA no se llama.
+2. Verificar que el plan incluya IA y que quede cupo: si no, 402, y la IA no se llama.
 3. Llamar a la IA, **fuera de toda transacción**. Puede tardar segundos.
-4. Consumir el crédito con un `UPDATE` atómico que nunca deja créditos negativos.
+4. Consumir una unidad del cupo con un `UPDATE` atómico que nunca lo deja en negativo.
 5. Leer y validar el JSON: si es inválido, 502.
 6. Aplicar las reglas de negocio, por ejemplo el filtro anti-promesas del chatbot, y responder.
 

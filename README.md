@@ -13,8 +13,8 @@ Agenda inteligente para barberías y salones de belleza. Es un **SaaS multi-inqu
 | Lenguaje y framework | Java 17, Spring Boot 4.1, Maven |
 | Persistencia | Spring Data JPA · PostgreSQL 17 en todos los entornos · migraciones con Flyway |
 | Seguridad | Spring Security · access token JWT (15 min) · refresh token en cookie httpOnly con rotación · BCrypt · rate limit con Bucket4j · CORS por lista blanca |
-| Pagos | Stripe (modo prueba): Checkout, suscripción, pago único y webhook firmado e idempotente |
-| IA | Gemini por HTTP (formato OpenAI) con `RestClient`, respaldo con formato Claude, créditos por respuesta |
+| Planes y pagos | Gratis, Solo y Equipo en pesos (precios en la configuración). Cobro con Wompi desde el B15 |
+| IA | Gemini por HTTP (formato OpenAI) con `RestClient`, respaldo con formato Claude, cupo mensual de uso justo |
 | Documentación de la API | springdoc-openapi (Swagger UI, solo en desarrollo) |
 | Calidad | JUnit 5 + Mockito · GitHub Actions en cada PR · Dependabot |
 | Contenedor | Docker en dos etapas, usuario sin privilegios |
@@ -59,7 +59,7 @@ Para la IA y los pagos hacen falta más llaves; está todo en [`docs/configuraci
 | [`docs/seguridad.md`](docs/seguridad.md) | Modelo de amenazas, sesiones, rate limit, CORS y la revisión de seguridad |
 | [`docs/base-de-datos.md`](docs/base-de-datos.md) | Diagrama entidad-relación, índices y reglas de Flyway |
 | [`docs/configuracion.md`](docs/configuracion.md) | Todas las variables y propiedades, por perfil |
-| [`docs/integraciones.md`](docs/integraciones.md) | Stripe e IA: flujos, fallos y costos |
+| [`docs/integraciones.md`](docs/integraciones.md) | Pagos e IA: flujos, fallos y costos |
 | [`docs/operacion.md`](docs/operacion.md) | Runbook: desplegar, rotar secretos y "qué hago si…" |
 | [`docs/adr/`](docs/adr/) | Decisiones de arquitectura: qué se decidió, por qué y qué se aceptó a cambio |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Cómo trabajar en el repo: ramas, commits, PRs, migraciones y tests |
@@ -85,17 +85,16 @@ Para la IA y los pagos hacen falta más llaves; está todo en [`docs/configuraci
 | POST | `/api/citas` | DUENO |
 | GET | `/api/citas?fecha=` | DUENO (todas), ESTILISTA (las suyas) |
 | PATCH | `/api/citas/{id}/estado` | DUENO, ESTILISTA (solo COMPLETADA o NO_ASISTIO) |
-| POST | `/api/citas/{id}/recordatorio` | DUENO · gasta 1 crédito de IA |
+| POST | `/api/citas/{id}/recordatorio` | DUENO, plan pago · gasta 1 del cupo de IA |
 | GET | `/api/publico/salones/{slug}` | Público |
 | GET | `/api/publico/salones/{slug}/disponibilidad?servicioId=&estilistaId=&fecha=` | Público |
 | POST | `/api/publico/salones/{slug}/reservas` | Público |
-| POST | `/api/publico/salones/{slug}/chat` | Público · gasta 1 crédito del salón |
+| POST | `/api/publico/salones/{slug}/chat` | Público · salón con plan pago · gasta 1 del cupo de IA |
 | GET | `/api/solicitudes` | DUENO |
 | PATCH | `/api/solicitudes/{id}/atendida` | DUENO |
-| POST | `/api/pagos/suscripcion` · `/api/pagos/creditos` | DUENO |
-| POST | `/api/pagos/webhook` | Stripe (firma `Stripe-Signature`) |
-| GET | `/api/pagos/resultado?estado=` | Público |
+| GET | `/api/publico/planes` | Público |
 | GET | `/api/admin/salones` | ADMIN |
+| PUT | `/api/admin/salones/{id}/plan` | ADMIN |
 
 Todos los errores usan el mismo formato: `codigo`, `error`, `mensaje`, `fecha`. El contrato completo está en [`SPEC.md`](SPEC.md#9-contrato-de-la-api).
 

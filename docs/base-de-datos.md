@@ -21,13 +21,14 @@ erDiagram
     SALONES {
         bigint id PK
         varchar slug UK
-        varchar plan "GRATIS | PRO"
-        int creditos_ia ">= 0"
+        varchar plan "GRATIS | SOLO | EQUIPO"
+        int creditos_ia "cupo de IA del mes, >= 0"
+        varchar periodo "MENSUAL | ANUAL, null en GRATIS"
+        date vigente_hasta "null en GRATIS"
         time hora_apertura
         time hora_cierre
         int intervalo_minutos
         boolean abre_domingos
-        varchar stripe_suscripcion_id
     }
     USUARIOS {
         bigint id PK
@@ -72,11 +73,6 @@ erDiagram
         varchar motivo
         varchar estado
     }
-    EVENTOS_STRIPE {
-        varchar id PK "id del evento de Stripe"
-        varchar tipo
-        timestamp fecha_procesado
-    }
     SESIONES_REFRESCO {
         bigint id PK
         bigint usuario_id FK
@@ -88,8 +84,6 @@ erDiagram
         timestamptz revocado_en
     }
 ```
-
-`eventos_stripe` no tiene relaciones a propósito: solo registra qué eventos ya se procesaron, para garantizar la idempotencia.
 
 ## Índices y por qué existen
 

@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -41,11 +42,17 @@ public class Salon {
     @Column(nullable = false, length = 20)
     private Plan plan;
 
+    /** Cupo de IA que le queda al salón este mes (uso justo, R46). No es un dato comercial. */
     @Column(nullable = false)
     private int creditosIa;
 
-    @Column(length = 100)
-    private String stripeSuscripcionId;
+    /** Null en GRATIS. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Periodo periodo;
+
+    /** Último día pagado del plan. Null en GRATIS. */
+    private LocalDate vigenteHasta;
 
     @Embedded
     private ConfiguracionSalon configuracion;
@@ -122,12 +129,20 @@ public class Salon {
         this.creditosIa = creditosIa;
     }
 
-    public String getStripeSuscripcionId() {
-        return stripeSuscripcionId;
+    public Periodo getPeriodo() {
+        return periodo;
     }
 
-    public void setStripeSuscripcionId(String stripeSuscripcionId) {
-        this.stripeSuscripcionId = stripeSuscripcionId;
+    public void setPeriodo(Periodo periodo) {
+        this.periodo = periodo;
+    }
+
+    public LocalDate getVigenteHasta() {
+        return vigenteHasta;
+    }
+
+    public void setVigenteHasta(LocalDate vigenteHasta) {
+        this.vigenteHasta = vigenteHasta;
     }
 
     public ConfiguracionSalon getConfiguracion() {

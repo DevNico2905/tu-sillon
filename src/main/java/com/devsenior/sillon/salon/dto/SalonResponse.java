@@ -1,6 +1,8 @@
 package com.devsenior.sillon.salon.dto;
 
+import com.devsenior.sillon.salon.model.Periodo;
 import com.devsenior.sillon.salon.model.Plan;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record SalonResponse(
@@ -13,6 +15,8 @@ public record SalonResponse(
         Plan plan,
         int creditosIa,
         ConfiguracionResponse configuracion,
-        LocalDateTime fechaCreacion
+        LocalDateTime fechaCreacion,
+        Periodo periodo,
+        LocalDate vigenteHasta
 ) {
 }

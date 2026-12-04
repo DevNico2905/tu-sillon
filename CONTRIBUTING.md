@@ -79,7 +79,7 @@ El esquema lo maneja **Flyway**, no Hibernate (`ddl-auto=validate`).
 
 - JUnit 5 + Mockito. Los tests de servicios no levantan Spring; los repositorios y la IA son mocks.
 - Fechas con un `Clock` fijo. Nunca `LocalDateTime.now()` en un test.
-- Ningún test llama a Gemini ni a Stripe.
+- Ningún test llama a Gemini ni a Wompi.
 - Nombres: `metodo_escenario_resultado` (`rotar_reusoFueraDeLaGracia_revocaTodaLaFamilia`).
 - `SillonApplicationTests.contextLoads` levanta la app completa contra PostgreSQL: aplica las migraciones y valida el esquema. Si falla, casi siempre es una migración o una configuración.
 

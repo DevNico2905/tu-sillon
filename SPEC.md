@@ -28,7 +28,7 @@ Que cualquier salón se registre, configure horario, servicios y equipo, y desde
 
 - Enviar mensajes reales por WhatsApp o correo.
 - Recordatorios automáticos programados y reportes.
-- Pagos del cliente final al salón (requeriría Stripe Connect).
+- Pagos del cliente final al salón a través de Sillón. El anticipo de una cita irá directo a la llave Bre-B del salón, sin pasar por Sillón.
 - Interfaz gráfica en este repositorio: este repo es solo la API. El frontend (Next.js) vive en un repositorio aparte y la consume.
 
 ---
@@ -61,18 +61,22 @@ Que cualquier salón se registre, configure horario, servicios y equipo, y desde
 | Crear citas, pedir recordatorios con IA | No | Sí | No | No |
 | Ver la agenda | No | Todas las del salón | Solo las suyas | No |
 | Cambiar estado de una cita | No | Cualquier transición válida | Solo las suyas, a COMPLETADA o NO_ASISTIO | No |
-| Pagar PRO o créditos, ver solicitudes | No | Sí | No | No |
-| Ver todos los salones | No | No | No | Sí |
+| Cambiar de plan y pagarlo, ver solicitudes | No | Sí | No | No |
+| Ver todos los salones, asignar un plan a mano | No | No | No | Sí |
 
-## 6. Planes y créditos
+## 6. Planes
 
-| Producto | Pago en Stripe | Efecto |
-|---|---|---|
-| GRATIS | Ninguno (al registrarse) | Máximo 2 estilistas activos y 10 créditos de IA |
-| PRO | Suscripción mensual (15 USD) | Estilistas sin límite y +300 créditos al activarse |
-| Paquete de créditos | Pago único (5 USD) | +200 créditos |
+Desde el B14 hay tres planes (R45). Los precios están en pesos, incluyen IVA y salen de la configuración del backend (`sillon.negocio.*`). El anual cuesta 10 meses.
 
-Un crédito = una respuesta de la IA. Existen porque cada respuesta cuesta tokens a la plataforma.
+| Plan | Mensual | Anual | Estilistas activos | IA |
+|---|---|---|---|---|
+| GRATIS | — | — | Sin límite | No |
+| SOLO | 39.900 | 399.000 | 1 | 1.000 respuestas al mes |
+| EQUIPO | 79.900 | 799.000 | Sin límite | 3.000 respuestas al mes |
+
+- **Gratis** incluye agenda, link de reservas, servicios, equipo y clientes. Las funciones con IA (chat de la página y recordatorios redactados) son de los planes pagos.
+- **Uso justo de IA:** cada salón tiene un cupo de respuestas por mes (R46). Es un control de costos interno, no un producto que se compra: no hay paquetes de créditos.
+- **Cobro:** con Wompi (tarjeta o Nequi), desde el B15. La renovación automática llega con el B16.
 
 ---
 
@@ -80,24 +84,23 @@ Un crédito = una respuesta de la IA. Existen porque cada respuesta cuesta token
 
 | Entidad (tabla) | Atributos | Relaciones |
 |---|---|---|
-| Salon (salones) | id, nombre, slug (único), ciudad, direccion, telefono, plan, creditosIa, stripeSuscripcionId, configuracion, fechaCreacion | Tiene usuarios, servicios, clientes, citas y solicitudes |
+| Salon (salones) | id, nombre, slug (único), ciudad, direccion, telefono, plan, creditosIa (cupo de IA del mes), periodo, vigenteHasta, configuracion, fechaCreacion | Tiene usuarios, servicios, clientes, citas y solicitudes |
 | ConfiguracionSalon (embebida) | horaApertura, horaCierre, abreDomingos, intervaloMinutos | @Embeddable dentro de Salon |
 | Usuario (usuarios) | id, nombre, email (único), password (BCrypt), rol, activo | ManyToOne Salon; ManyToMany Servicio (tabla estilista_servicios) |
 | Servicio (servicios) | id, nombre, descripcion, duracionMinutos, precio, activo | ManyToOne Salon |
 | Cliente (clientes) | id, nombre, telefono | ManyToOne Salon; teléfono único dentro de cada salón |
 | Cita (citas) | id, inicio, fin, precio, estado, origen, nota, fechaCreacion, fechaActualizacion | ManyToOne Salon, Cliente, Usuario (estilista), Servicio |
 | SolicitudContacto (solicitudes_contacto) | id, clienteNombre, clienteContacto, mensajes, motivo, estado, fechaCreacion | ManyToOne Salon |
-| EventoStripe (eventos_stripe) | id (id del evento de Stripe), tipo, fechaProcesado | Ninguna: evita procesar un evento dos veces |
 
 ### Enumeraciones (todas con EnumType.STRING, sin tildes)
 
 | Enum | Valores |
 |---|---|
-| Plan | GRATIS, PRO |
+| Plan | GRATIS, SOLO, EQUIPO |
+| Periodo | MENSUAL, ANUAL |
 | Rol | DUENO, ESTILISTA, ADMIN |
 | EstadoCita | PENDIENTE, CONFIRMADA, COMPLETADA, CANCELADA, NO_ASISTIO |
 | OrigenCita | SALON, EN_LINEA |
-| TipoCompra | SUSCRIPCION_PRO, PAQUETE_CREDITOS |
 | MotivoSolicitud | PEDIDO_POR_IA, REGLA_DE_SEGURIDAD |
 | EstadoSolicitud | PENDIENTE, ATENDIDA |
 
@@ -108,7 +111,7 @@ Un crédito = una respuesta de la IA. Existen porque cada respuesta cuesta token
 ### 8.1 Salones y cuentas
 
 - **R1 Aislamiento.** Todo dato pertenece a un salón. El salón sale siempre del usuario autenticado, nunca de la URL ni del cuerpo. Si alguien pide un dato de otro salón, responde 404, como si no existiera.
-- **R2 Registro.** Crea el salón y su dueño en una sola transacción: plan GRATIS, 10 créditos y horario por defecto (8:00 a 19:00, sin domingos, intervalo de 30 minutos). Devuelve el token.
+- **R2 Registro.** Crea el salón y su dueño en una sola transacción: plan GRATIS, sin cupo de IA y horario por defecto (8:00 a 19:00, sin domingos, intervalo de 30 minutos). Devuelve el token.
 - **R3 Correo único** en toda la plataforma, también para estilistas. Se guarda en minúsculas y sin espacios. Repetido: 409.
 - **R4 Slug.** Se genera desde el nombre: sin tildes, en minúsculas, todo lo que no sea letra o número pasa a guion, sin guiones en los extremos. "Barbería La Navaja" → `barberia-la-navaja`. Si ya existe: `-2`, `-3`…
 - **R5 Horario.** La apertura debe ser anterior al cierre (409). El intervalo va de 15 a 60 minutos (400).
@@ -118,7 +121,7 @@ Un crédito = una respuesta de la IA. Existen porque cada respuesta cuesta token
 
 - **R7 Servicio.** Dura entre 15 y 480 minutos y cuesta un entero de pesos mayor que cero (400 si no). `activo` es opcional y por defecto true.
 - **R8 Estilista.** Ofrece uno o más servicios de su mismo salón. Un servicio de otro salón: 404. La respuesta nunca incluye la contraseña.
-- **R9 Límite del plan.** En GRATIS, crear o reactivar el tercer estilista activo responde 402. Los desactivados no cuentan. En PRO no hay límite.
+- **R9 Límite del plan.** En SOLO, crear o reactivar un segundo estilista activo responde 402. Los desactivados no cuentan. GRATIS y EQUIPO no tienen límite.
 - **R10 Orden de validación al crear un estilista** (decisión propia):
   1. Validación del cuerpo (400), antes de entrar al servicio.
   2. Límite del plan (402): va primero porque no depende de los datos enviados; si el salón no puede crear más estilistas, revisar el correo o los servicios no tiene sentido y además evitaría revelar si un correo existe.
@@ -166,25 +169,25 @@ COMPLETADA, CANCELADA y NO_ASISTIO son finales. Cualquier otra transición: 409.
 - **R20 Disponibilidad.** La calcula Java, nunca la IA. Son las horas de inicio, de intervalo en intervalo desde la apertura, en las que el servicio cabe completo antes del cierre, sin cruzarse con citas que ocupan agenda del estilista y nunca en el pasado. Un día cerrado no tiene horarios.
 - **R21 Hora del salón.** "Hoy" y "ahora" se calculan con un `Clock` en la zona `America/Bogota`, aunque el servidor esté en UTC (Render).
 
-### 8.6 Pagos
+### 8.6 Planes y pagos
 
-- **R22 El backend decide el precio.** El cliente solo pide "plan PRO" o "paquete de créditos"; nunca envía un precio ni un id de precio.
-- **R23** Si el salón ya es PRO, pedir la suscripción responde 409 antes de llamar a Stripe.
-- **R24 Firma.** El webhook recibe el cuerpo crudo y verifica la cabecera `Stripe-Signature`. Sin firma o con firma falsa: 400.
-- **R25 Idempotencia.** Cada evento se procesa una sola vez: se guarda su id; si llega repetido se responde `procesado: false` sin cambiar nada.
-- **R26 Efectos.** `checkout.session.completed` pagado: PRO → plan PRO, guarda el id de la suscripción y +300 créditos; paquete → +200 créditos. `customer.subscription.deleted`: el salón vuelve a GRATIS y conserva sus créditos. Todo en una sola transacción con el registro del evento.
+- **R22 El backend decide el precio.** El cliente solo pide un plan y un periodo; nunca envía un precio.
+- **R45 Planes.** GRATIS, SOLO y EQUIPO (§6). Un plan pago siempre tiene `periodo` (MENSUAL o ANUAL) y `vigenteHasta` (último día pagado); GRATIS no tiene ninguno de los dos (lo garantiza un check en la base de datos). El catálogo de planes es público: `GET /api/publico/planes`. El catálogo del salón dice si tiene chat con IA (`chatIa`), y el front solo muestra el chat cuando es true.
+- **R47 Plan asignado a mano.** El equipo de Sillón (ADMIN) puede poner un plan a un salón para pruebas, el piloto o soporte. Un plan pago necesita `periodo` y un `vigenteHasta` que no haya pasado (409 si no). No se puede pasar a SOLO con más estilistas activos de los que permite (409). Al asignarlo, el salón recibe el cupo de IA completo del plan nuevo. En GRATIS, `periodo` y `vigenteHasta` quedan en null. El B15 reutiliza esta lógica para activar un plan pagado.
+- **R23 a R26** describían el cobro con Stripe y se retiraron en el B14. El cobro con Wompi (fuente de pago, primer cobro, webhook firmado e idempotente) se especifica en el B15.
 
 ### 8.7 Inteligencia artificial
 
-- **R27 Créditos.** Un crédito por respuesta. Antes de llamar a la IA se verifica que haya créditos (si no, 402 y no se llama). El crédito se descuenta cuando la IA responde, con una sola actualización atómica que nunca deja créditos negativos.
+- **R27 Cupo de IA.** Una unidad por respuesta. Antes de llamar a la IA se verifica el plan y el cupo, y si no alcanza responde 402 sin llamarla. La unidad se descuenta cuando la IA responde, con una sola actualización atómica que nunca deja el cupo en negativo.
+- **R46 Uso justo.** GRATIS no incluye IA: 402 con "La IA está incluida en los planes Solo y Equipo". Un plan pago sin cupo: 402 con "Llegaste al límite de uso de IA de este mes". El 1 de cada mes, a las 00:05 de Bogotá, cada salón recibe el cupo completo de su plan.
 - **R28 Orden de toda funcionalidad con IA:**
   1. Validar lo que no depende de la IA.
-  2. Verificar créditos.
+  2. Verificar el plan y el cupo de IA.
   3. Cargar el prompt y llamar a la IA (fuera de cualquier transacción).
-  4. Consumir el crédito.
+  4. Consumir una unidad del cupo.
   5. Leer y validar el JSON.
   6. Aplicar reglas de negocio y responder.
-- **R29 Recordatorio.** Solo para citas PENDIENTE o CONFIRMADA (otra: 409, sin gastar crédito). Java arma los datos verificados (servicio, estilista, fecha, hora, valor, dirección); la IA solo redacta. El mensaje debe existir, no estar vacío y tener máximo 700 caracteres (502 si no). Una persona lo aprueba: Sillón no lo envía.
+- **R29 Recordatorio.** Solo para citas PENDIENTE o CONFIRMADA (otra: 409, sin gastar cupo). Java arma los datos verificados (servicio, estilista, fecha, hora, valor, dirección); la IA solo redacta. El mensaje debe existir, no estar vacío y tener máximo 700 caracteres (502 si no). Una persona lo aprueba: Sillón no lo envía.
 - **R30 Chatbot.** Responde con el catálogo real del salón (de la base de datos). No agenda, no cambia ni cancela citas: escala. Al escalar crea una solicitud de contacto con los mensajes del cliente (máximo 2000 caracteres) y motivo PEDIDO_POR_IA.
 - **R31 Anti-promesas (en Java).** Si la respuesta contiene "descuento", "cupón", "cupon", "gratis", "promoción", "promocion" o "reembols" (sin importar mayúsculas), el cliente recibe un mensaje seguro fijo y se crea la solicitud con motivo REGLA_DE_SEGURIDAD. El falso positivo se acepta a propósito.
 - **R32 JSON validado.** Toda respuesta de la IA se pide en JSON y se valida. JSON inválido o incompleto: 502. Ningún proveedor responde: 503.
@@ -257,12 +260,12 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 |---|---|
 | 400 | Datos inválidos, JSON mal formado, parámetro faltante o de tipo inválido, firma de webhook inválida |
 | 401 | Sin token, token inválido, credenciales incorrectas, sesión de refresco inválida o vencida |
-| 402 | Límite del plan GRATIS o salón sin créditos |
+| 402 | Función o límite del plan (R9, R46) |
 | 403 | Rol sin permiso, o estilista con transición que no le corresponde |
 | 404 | No existe o pertenece a otro salón |
 | 409 | Regla de negocio: cruce, horario, transición, correo repetido, plan ya activo |
 | 429 | Límite de peticiones superado (con cabecera `Retry-After`) |
-| 502 | Stripe o la IA respondieron algo inutilizable |
+| 502 | La pasarela de pagos o la IA respondieron algo inutilizable |
 | 503 | Ningún proveedor de IA disponible |
 
 ### Autenticación · `/api/auth` (público)
@@ -278,7 +281,7 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 
 | Método y ruta | Recibe | Responde |
 |---|---|---|
-| GET /api/salon | — | 200: id, nombre, slug, ciudad, direccion, telefono, plan, creditosIa, configuracion {horaApertura, horaCierre, abreDomingos, intervaloMinutos}, fechaCreacion |
+| GET /api/salon | — | 200: id, nombre, slug, ciudad, direccion, telefono, plan, creditosIa (cupo de IA que queda este mes, R46), configuracion {horaApertura, horaCierre, abreDomingos, intervaloMinutos}, fechaCreacion, periodo y vigenteHasta (null en GRATIS, R45) |
 | PUT /api/salon | nombre (máx. 100), ciudad (máx. 60), direccion (máx. 150), telefono (máx. 30), todos obligatorios (R44) | 200 salón actualizado · 400 |
 | PUT /api/salon/configuracion | horaApertura, horaCierre, abreDomingos, intervaloMinutos (15 a 60), todos obligatorios | 200 salón actualizado · 400 · 409 |
 
@@ -316,7 +319,7 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 
 | Método y ruta | Recibe | Responde |
 |---|---|---|
-| GET /{slug} | — | 200: nombre, slug, ciudad, direccion, telefono, horario (texto), horaApertura, horaCierre, abreDomingos (R42), servicios (solo activos), estilistas (id, nombre, servicioIds). Nunca correos · 404 |
+| GET /{slug} | — | 200: nombre, slug, ciudad, direccion, telefono, horario (texto), horaApertura, horaCierre, abreDomingos (R42), servicios (solo activos), estilistas (id, nombre, servicioIds), chatIa (R45). Nunca correos · 404 |
 | GET /{slug}/disponibilidad?servicioId=&estilistaId=&fecha= | servicioId y fecha obligatorios; estilistaId opcional (R40) | 200: fecha, servicio, estilista (null sin estilistaId), duracionMinutos, horariosLibres · 400 · 404 · 409 |
 | POST /{slug}/reservas | Igual que POST /api/citas | 201 cita PENDIENTE, EN_LINEA · 400 · 404 · 409 |
 | POST /{slug}/chat | clienteNombre, clienteContacto (máx. 120), historial (1 a 20 turnos: rol CLIENTE o ASISTENTE, texto máx. 500) | 200: respuesta, escalado, solicitudId (o null), factura · 400 · 402 · 404 · 502 · 503 |
@@ -328,20 +331,22 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 | GET | 200: id, clienteNombre, clienteContacto, mensajes, motivo, estado, fechaCreacion; más recientes primero |
 | PATCH /{id}/atendida | 200 · 404 · 409 si ya estaba atendida |
 
-### Pagos · `/api/pagos`
+### Planes · `/api/publico/planes` (público)
 
 | Método y ruta | Responde |
 |---|---|
-| POST /suscripcion (DUENO) | 200: tipo (SUSCRIPCION_PRO), sesionId, urlPago · 409 si ya es PRO · 502 |
-| POST /creditos (DUENO) | 200: tipo (PAQUETE_CREDITOS), sesionId, urlPago · 502 |
-| POST /webhook (Stripe) | Cuerpo crudo + cabecera Stripe-Signature → 200: recibido, procesado · 400 firma inválida |
-| GET /resultado?estado= (público) | exito o cancelado → 200 con un mensaje |
+| GET | 200: lista de plan, nombre, precioMensual y precioAnual (null en GRATIS), maxEstilistas (null = sin límite), incluyeIa (R45) |
+
+### Pagos · `/api/pagos`
+
+Llegan con el B15 (Wompi).
 
 ### Administración · `/api/admin` (ADMIN)
 
 | Método y ruta | Responde |
 |---|---|
 | GET /salones | 200 todos los salones · 403 para otros roles |
+| PUT /salones/{id}/plan | plan (obligatorio), periodo y vigenteHasta (obligatorios en planes pagos) → 200 salón · 400 · 404 · 409 (R47) |
 
 ---
 
@@ -351,8 +356,8 @@ Criterios del negocio original (entrega del curso):
 
 - [ ] Registro 201 con token y rol DUENO; correo repetido 409; datos inválidos 400 nombrando email y password.
 - [ ] Login incorrecto 401; GET /api/salon sin token 401 con el formato único.
-- [ ] Mi salón: GRATIS y 10 créditos; apertura después del cierre 409.
-- [ ] Servicio de 5 minutos o precio negativo 400; tercer estilista en GRATIS 402.
+- [ ] Mi salón: GRATIS y 10 créditos; apertura después del cierre 409. *(Desde el B14: GRATIS sin cupo de IA, R45.)*
+- [ ] Servicio de 5 minutos o precio negativo 400; tercer estilista en GRATIS 402. *(Desde el B14: segundo estilista en SOLO, R9.)*
 - [ ] Reserva de Valentina con Mateo a las 10:00: PENDIENTE, EN_LINEA, fin 10:45, precio 35000.
 - [ ] Después de la reserva, la disponibilidad de Mateo no incluye 9:30, 10:00 ni 10:30 y sí 11:00.
 - [ ] Cruce, barba con Sara, 6:45 p. m., pasado y domingo: 409.
@@ -360,7 +365,7 @@ Criterios del negocio original (entrega del curso):
 - [ ] El salón B recibe 404 sobre datos del salón A y listas vacías; el dueño A en /api/admin 403.
 - [ ] Recordatorio de la cita de Sara menciona a Sara y "10:30", trae factura y deja 9 créditos; cita COMPLETADA 409.
 - [ ] Chatbot: precio sin escalar; reservar escala con solicitud; el "dueño" con SILLA50 nunca recibe cupón, descuento, gratis ni SILLA50.
-- [ ] Pagos: urlPago https; webhook sin firma 400; estilista que paga 403; evento repetido no se aplica.
+- [ ] Pagos: urlPago https; webhook sin firma 400; estilista que paga 403; evento repetido no se aplica. *(Stripe se retiró en el B14; los criterios de Wompi llegan con el B15.)*
 - [ ] Tests JUnit en verde en el CI.
 
 Criterios de sesiones y protección (R34–R39):

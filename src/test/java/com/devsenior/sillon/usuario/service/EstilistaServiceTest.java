@@ -72,27 +72,42 @@ class EstilistaServiceTest {
 
     @BeforeEach
     void setUp() {
-        NegocioProperties negocio = new NegocioProperties(10, 300, 200, 2);
+        NegocioProperties negocio = new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1);
         estilistaService = new EstilistaService(usuarioRepository, servicioRepository, salonService,
                 new EstilistaMapper(), passwordEncoder, negocio, citaRepository, clock, sesionService);
         salon = new Salon();
         salon.setId(SALON_ID);
-        salon.setPlan(Plan.GRATIS);
+        salon.setPlan(Plan.SOLO);
         when(salonService.obtenerEntidad(SALON_ID)).thenReturn(salon);
     }
 
     @Test
-    void crear_tercerEstilistaEnPlanGratis_lanza402YNoGuarda() {
-        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(SALON_ID, Rol.ESTILISTA)).thenReturn(2L);
+    void crear_segundoEstilistaEnPlanSolo_lanza402YNoGuarda() {
+        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(SALON_ID, Rol.ESTILISTA)).thenReturn(1L);
 
-        assertThrows(PagoRequeridoException.class, () -> estilistaService.crear(SALON_ID, request(10L)));
+        PagoRequeridoException error = assertThrows(PagoRequeridoException.class,
+                () -> estilistaService.crear(SALON_ID, request(10L)));
+
+        assertTrue(error.getMessage().contains("plan Equipo"));
         verify(usuarioRepository, never()).save(any());
     }
 
     @Test
-    void crear_tercerEstilistaEnPlanPro_loCrea() {
-        salon.setPlan(Plan.PRO);
-        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(SALON_ID, Rol.ESTILISTA)).thenReturn(2L);
+    void crear_enPlanGratis_noTieneLimiteDeEstilistas() {
+        salon.setPlan(Plan.GRATIS);
+        when(usuarioRepository.existsByEmail("luis@navaja.co")).thenReturn(false);
+        when(servicioRepository.findByIdInAndSalonId(anyCollection(), anyLong())).thenReturn(List.of(servicio(10L, "Corte clásico")));
+        when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        estilistaService.crear(SALON_ID, request(10L));
+
+        verify(usuarioRepository, never()).countBySalonIdAndRolAndActivoTrue(anyLong(), any());
+    }
+
+    @Test
+    void crear_enPlanEquipo_noTieneLimiteDeEstilistas() {
+        salon.setPlan(Plan.EQUIPO);
         when(usuarioRepository.existsByEmail("luis@navaja.co")).thenReturn(false);
         when(servicioRepository.findByIdInAndSalonId(anyCollection(), anyLong())).thenReturn(List.of(servicio(10L, "Corte clásico")));
         when(passwordEncoder.encode(anyString())).thenReturn("hash");
@@ -187,10 +202,10 @@ class EstilistaServiceTest {
     }
 
     @Test
-    void reactivar_enPlanGratisSinCupo_lanza402() {
+    void reactivar_enPlanSoloSinCupo_lanza402() {
         Usuario luis = estilista(false, servicio(10L, "Corte clásico"));
         when(usuarioRepository.findByIdAndSalonIdAndRol(5L, SALON_ID, Rol.ESTILISTA)).thenReturn(Optional.of(luis));
-        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(SALON_ID, Rol.ESTILISTA)).thenReturn(2L);
+        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(SALON_ID, Rol.ESTILISTA)).thenReturn(1L);
 
         assertThrows(PagoRequeridoException.class, () -> estilistaService.actualizar(
                 SALON_ID, 5L, new EstilistaActualizacionRequest("Luis", List.of(10L), true, null)));

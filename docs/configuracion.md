@@ -31,17 +31,13 @@ La base es **segura por defecto** ([ADR-0008](adr/0008-configuracion-segura-por-
 | `SPRING_DATASOURCE_USERNAME` | ✅ | Usuario de la base |
 | `SPRING_DATASOURCE_PASSWORD` | ✅ | Contraseña de la base |
 | `JWT_SECRETO` | ✅ | Secreto de firma de los JWT. 32 caracteres o más. Genéralo con `openssl rand -base64 48` |
-| `URL_PUBLICA` | ✅ | URL pública de la API, para volver de Stripe Checkout |
+| `URL_PUBLICA` | ✅ | URL pública de la API |
 | `CORS_ORIGENES` | ✅ | Origen(es) del frontend, separados por coma: `https://app.midominio.com` |
-| `STRIPE_CLAVE_SECRETA` | Para pagos | `sk_test_…` o `sk_live_…` |
-| `STRIPE_PRECIO_PRO` | Para pagos | Id del precio de la suscripción PRO (`price_…`) |
-| `STRIPE_PRECIO_CREDITOS` | Para pagos | Id del precio del paquete de créditos |
-| `STRIPE_SECRETO_WEBHOOK` | Para pagos | `whsec_…` del destino de webhook de producción |
 | `GEMINI_LLAVE` | Para IA | Llave de Gemini (proveedor principal) |
 | `CLAUDE_LLAVE` | Opcional | Llave del proveedor de respaldo |
 | `PORT` | Según la plataforma | Puerto HTTP. Por defecto 8080 |
 
-**Sin pagos o sin IA, la app arranca igual:** esas funciones responden 502 o 503 hasta que se configuren. Lo que **impide arrancar** es que falte cualquier variable marcada ✅.
+**Sin IA, la app arranca igual** (y sin pagos, cuando lleguen con el B15): esas funciones responden 502 o 503 hasta que se configuren. Lo que **impide arrancar** es que falte cualquier variable marcada ✅.
 
 ## Desarrollo local: `secrets.properties`
 
@@ -51,8 +47,6 @@ Copia `secrets.example.properties` y llena lo que vayas a usar:
 |---|---|
 | `sillon.jwt.secreto` | **Siempre**: sin ella la app no arranca |
 | `sillon.ia.openai.llave` | Recordatorios y chatbot con Gemini real |
-| `sillon.stripe.clave-secreta`, `sillon.stripe.precio-pro`, `sillon.stripe.precio-creditos` | Crear sesiones de pago |
-| `sillon.stripe.secreto-webhook` | Recibir webhooks: es el `whsec_` que imprime `stripe listen` |
 
 La base de datos local **no** va en `secrets.properties`: la define `application.properties` y la crea `compose.yaml`.
 
@@ -62,10 +56,10 @@ La base de datos local **no** va en `secrets.properties`: la define `application
 
 | Propiedad | Valor | Significado |
 |---|---|---|
-| `creditos-registro` | 10 | Créditos de IA al registrarse |
-| `creditos-pro` | 300 | Créditos al activar PRO |
-| `creditos-paquete` | 200 | Créditos por paquete |
-| `limite-estilistas-gratis` | 2 | Estilistas máximos en el plan GRATIS |
+| `precio-solo-mensual` · `precio-solo-anual` | 39900 · 399000 | Precio del plan Solo en pesos, con IVA (R45) |
+| `precio-equipo-mensual` · `precio-equipo-anual` | 79900 · 799000 | Precio del plan Equipo en pesos, con IVA |
+| `cupo-ia-solo` · `cupo-ia-equipo` | 1000 · 3000 | Respuestas de IA por mes (uso justo, R46). Gratis no tiene IA |
+| `max-estilistas-solo` | 1 | Estilistas activos del plan Solo (R9). Gratis y Equipo no tienen límite |
 | `sillon.zona-horaria` | `America/Bogota` | Zona del bean `Clock` |
 
 ### Seguridad
@@ -99,13 +93,6 @@ Los límites de peticiones **no** son propiedades: viven en el enum `ReglaLimite
 | `openai.modelo` | `gemini-3.5-flash-lite` |
 | `openai.precio-entrada-millon` / `precio-salida-millon` | 0.30 / 2.50 USD por millón de tokens, para la factura estimada |
 | `claude.url` · `claude.modelo` | `https://api.anthropic.com` · `claude-haiku-4-5` |
-
-### Stripe (`sillon.stripe.*`)
-
-| Propiedad | Variable |
-|---|---|
-| `url-api` | `STRIPE_URL_API` (por defecto la API real). Existe para apuntar a `stripe-mock` en pruebas |
-| `clave-secreta`, `secreto-webhook`, `precio-pro`, `precio-creditos` | Ver la tabla de producción |
 
 ### Perfil `prod` (`application-prod.properties`)
 

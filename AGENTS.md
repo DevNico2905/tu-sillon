@@ -74,7 +74,7 @@ Las decisiones de arquitectura y sus razones están en `docs/adr/`. No reviertas
 
 - JUnit 5 + Mockito. Los tests de servicios no levantan Spring; los repositorios y la IA son mocks.
 - Las fechas en tests usan un `Clock` fijo; los límites de peticiones, un `TimeMeter` manual.
-- Ningún test llama a Gemini ni a Stripe.
+- Ningún test llama a Gemini ni a Wompi.
 - Nunca modifiques un test para que pase. Si un test falla, explica si la causa está en el test o en el código y espera la decisión.
 - Nombres de método: `metodo_escenario_resultado`.
 
@@ -87,14 +87,14 @@ Las decisiones de arquitectura y sus razones están en `docs/adr/`. No reviertas
 - El texto del cliente va siempre como mensaje, nunca dentro de las instrucciones. En el chatbot, el historial va solo en el mensaje del usuario; el nombre del salón, el catálogo y las reglas van en las instrucciones.
 - En el recordatorio, los datos verificados van uno por línea con etiqueta (`- Servicio:`, `- Estilista:`, `- Fecha:`, `- Hora:`, `- Valor:`, `- Dirección:`).
 - Toda respuesta JSON de la IA se lee con `LectorJsonIA` y se valida antes de usarla.
-- Los cálculos (fechas, horas, disponibilidad, precios, créditos) los hace Java, nunca la IA.
+- Los cálculos (fechas, horas, disponibilidad, precios, cupo de IA) los hace Java, nunca la IA.
 - Ninguna llamada a la IA va dentro de una transacción de base de datos.
 
 ## Pagos
 
-- El cliente de Stripe se construye con la URL base de `sillon.stripe.url-api`.
-- El webhook recibe el cuerpo como `String` crudo; nunca lo conviertas a DTO antes de verificar la firma.
-- La firma se verifica con `Webhook.Signature.verifyHeader` de stripe-java y el evento se lee con el `ObjectMapper` de Jackson 3, no con los modelos de Stripe (ver ADR-0009).
+- La pasarela es Wompi (ADR-0013). Los precios salen de `sillon.negocio.*`; el cliente nunca envía un monto (R22).
+- Los datos de la tarjeta nunca llegan a la API: el front los tokeniza directo con Wompi.
+- El webhook verifica la firma del evento antes de leerlo y es idempotente por id de evento (B15).
 
 ## Git
 

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.devsenior.sillon.publico.dto.CatalogoResponse;
 import com.devsenior.sillon.salon.model.ConfiguracionSalon;
+import com.devsenior.sillon.salon.model.Plan;
 import com.devsenior.sillon.salon.model.Salon;
 import com.devsenior.sillon.salon.service.SalonService;
 import com.devsenior.sillon.servicio.mapper.ServicioMapper;
@@ -21,7 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** SPEC R42: el catálogo público trae el horario en texto y en datos, y ambos dicen lo mismo. */
+/** SPEC R42: el catálogo público trae el horario en texto y en datos, y ambos dicen lo mismo. R45: chatIa según el plan. */
 @ExtendWith(MockitoExtension.class)
 class CatalogoServiceTest {
 
@@ -42,6 +43,7 @@ class CatalogoServiceTest {
         salon.setId(1L);
         salon.setNombre("Barbería Centro");
         salon.setSlug("barberia-centro");
+        salon.setPlan(Plan.GRATIS);
         when(salonService.obtenerPorSlug("barberia-centro")).thenReturn(salon);
         when(servicioRepository.findBySalonIdAndActivoTrueOrderByNombreAsc(1L)).thenReturn(List.of());
         when(usuarioRepository.findBySalonIdAndRolAndActivoTrueOrderByNombreAsc(1L, Rol.ESTILISTA)).thenReturn(List.of());
@@ -69,5 +71,14 @@ class CatalogoServiceTest {
         assertEquals(LocalTime.of(18, 0), catalogo.horaCierre());
         assertTrue(catalogo.abreDomingos());
         assertTrue(catalogo.horario().startsWith("Lunes a domingo"));
+    }
+
+    @Test
+    void chatIa_soloEnPlanesPagos() {
+        salon.setConfiguracion(ConfiguracionSalon.porDefecto());
+        assertFalse(catalogoService.catalogo("barberia-centro").chatIa());
+
+        salon.setPlan(Plan.SOLO);
+        assertTrue(catalogoService.catalogo("barberia-centro").chatIa());
     }
 }

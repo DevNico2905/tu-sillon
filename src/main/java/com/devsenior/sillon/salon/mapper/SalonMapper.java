@@ -15,6 +15,6 @@ public class SalonMapper {
                 c.getHoraApertura(), c.getHoraCierre(), c.isAbreDomingos(), c.getIntervaloMinutos());
         return new SalonResponse(salon.getId(), salon.getNombre(), salon.getSlug(), salon.getCiudad(),
                 salon.getDireccion(), salon.getTelefono(), salon.getPlan(), salon.getCreditosIa(),
-                configuracion, salon.getFechaCreacion());
+                configuracion, salon.getFechaCreacion(), salon.getPeriodo(), salon.getVigenteHasta());
     }
 }
