@@ -5,6 +5,7 @@ import com.devsenior.sillon.pago.dto.CambioMedioResponse;
 import com.devsenior.sillon.pago.dto.CambioPlanRequest;
 import com.devsenior.sillon.pago.dto.CambioPlanResponse;
 import com.devsenior.sillon.pago.dto.CobroResponse;
+import com.devsenior.sillon.pago.dto.CotizacionCambioResponse;
 import com.devsenior.sillon.pago.dto.MedioPagoRequest;
 import com.devsenior.sillon.pago.dto.SuscripcionRequest;
 import com.devsenior.sillon.pago.dto.WebhookResponse;
@@ -81,6 +82,13 @@ public class PagoController {
     public CambioPlanResponse cambiarPlan(@AuthenticationPrincipal UsuarioPrincipal usuario,
                                           @Valid @RequestBody CambioPlanRequest request) {
         return cambioPlanService.cambiar(usuario.getSalonId(), usuario.getUsername(), request);
+    }
+
+    @SecurityRequirement(name = "bearerAuth")
+    @PostMapping("/cambio-plan/cotizar")
+    public CotizacionCambioResponse cotizarCambioPlan(@AuthenticationPrincipal UsuarioPrincipal usuario,
+                                                      @Valid @RequestBody CambioPlanRequest request) {
+        return cambioPlanService.cotizar(usuario.getSalonId(), request);
     }
 
     @SecurityRequirement(name = "bearerAuth")

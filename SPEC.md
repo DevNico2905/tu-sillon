@@ -208,7 +208,7 @@ COMPLETADA, CANCELADA y NO_ASISTIO son finales. Cualquier otra transición: 409.
   5. El plan permite los estilistas activos (409, R9).
   6. Si toca cobrar, Wompi configurado (503).
 
-  **Subir** (plan mayor, o el mismo plan de mensual a anual) aplica de inmediato: se cobra el precio del plan nuevo menos lo no usado del actual (precio × días por usar, hoy incluido ÷ días del ciclo), y el ciclo nuevo empieza hoy. Ejemplo: Solo mensual con 15 de 30 días por usar deja un crédito de 19.950; pasar a Equipo mensual cuesta 59.950. Si el cobro queda por debajo de 5.000 pesos, el cambio se programa en lugar de cobrarse. **Bajar** (plan menor, o de anual a mensual) se programa para el final del periodo, sin reembolso: la renovación cobra el plan nuevo. Mientras haya un cambio a SOLO programado no se pueden activar más estilistas de los que permite (409). `DELETE /api/pagos/cambio-plan` quita el cambio programado (409 si no hay).
+  **Subir** (plan mayor, o el mismo plan de mensual a anual) aplica de inmediato: se cobra el precio del plan nuevo menos lo no usado del actual (precio × días por usar, hoy incluido ÷ días del ciclo), y el ciclo nuevo empieza hoy. Ejemplo: Solo mensual con 15 de 30 días por usar deja un crédito de 19.950; pasar a Equipo mensual cuesta 59.950. Si el cobro queda por debajo de 5.000 pesos, el cambio se programa en lugar de cobrarse. **Bajar** (plan menor, o de anual a mensual) se programa para el final del periodo, sin reembolso: la renovación cobra el plan nuevo. Mientras haya un cambio a SOLO programado no se pueden activar más estilistas de los que permite (409). `DELETE /api/pagos/cambio-plan` quita el cambio programado (409 si no hay). `POST /api/pagos/cambio-plan/cotizar` responde lo que pasaría, sin cobrar ni cambiar nada: resultado, precio del plan nuevo, crédito, monto de hoy y desde cuándo aplica. Usa las mismas validaciones, salvo la configuración de Wompi; el front lo muestra antes de confirmar.
 - **R55 Correr los jobs a mano.** `POST /api/admin/pagos/jobs` (ADMIN) corre el vencimiento (R51) y la renovación (R52), en ese orden, por ejemplo después de una caída. Es seguro repetirlo: las reglas de R52 impiden cobrar dos veces.
 
 ### 8.7 Inteligencia artificial
@@ -384,6 +384,7 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 | POST /suscripcion/reanudar | — | 200 salón · 409 (R53) |
 | PUT /medio | medio, token, aceptacion, aceptacionDatos, descripcionMedio (opcional) | 200: salon, cobro (solo si estaba en gracia) · 400 · 409 · 502 · 503 (R53) |
 | POST /cambio-plan | plan, periodo | 200: resultado (INMEDIATO o PROGRAMADO), cobro (solo si es inmediato), salon · 400 · 409 · 502 · 503 (R54) |
+| POST /cambio-plan/cotizar | plan, periodo | 200: resultado, plan, periodo, precio, credito, monto, aplicaDesde · 400 · 409 (R54). No cobra |
 | DELETE /cambio-plan | — | 200 salón · 409 si no hay cambio programado (R54) |
 | POST /prueba | — | 200 salón en prueba · 409 (R50) |
 | POST /webhook (público) | Evento de Wompi, crudo, y cabecera `X-Event-Checksum` opcional | 200: recibido, aplicado · 400 checksum inválido (R49) |

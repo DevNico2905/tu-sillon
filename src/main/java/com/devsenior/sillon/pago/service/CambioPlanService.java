@@ -7,6 +7,7 @@ import com.devsenior.sillon.pago.config.WompiProperties;
 import com.devsenior.sillon.pago.dto.CambioPlanRequest;
 import com.devsenior.sillon.pago.dto.CambioPlanResponse;
 import com.devsenior.sillon.pago.dto.CobroResponse;
+import com.devsenior.sillon.pago.dto.CotizacionCambioResponse;
 import com.devsenior.sillon.pago.model.Cobro;
 import com.devsenior.sillon.pago.model.EstadoCobro;
 import com.devsenior.sillon.pago.repository.CobroRepository;
@@ -71,6 +72,30 @@ public class CambioPlanService {
     @Transactional
     public CambioPlanResponse cambiar(Long salonId, String correo, CambioPlanRequest request) {
         Salon salon = salon(salonId);
+        CotizacionCambioResponse cotizacion = cotizar(salon, request);
+        if (cotizacion.resultado() == CambioPlanResponse.Resultado.INMEDIATO) {
+            if (!wompiProperties.configurada()) {
+                throw new PagosNoDisponiblesException();
+            }
+            Cobro cobro = cobroRecurrente.cambiarPlan(salon, request.plan(), request.periodo(), cotizacion.monto(),
+                    correo);
+            return new CambioPlanResponse(CambioPlanResponse.Resultado.INMEDIATO, CobroResponse.desde(cobro),
+                    salonMapper.toResponse(salon));
+        }
+        salon.programarCambio(request.plan(), request.periodo());
+        return new CambioPlanResponse(CambioPlanResponse.Resultado.PROGRAMADO, null, salonMapper.toResponse(salon));
+    }
+
+    /**
+     * Lo que pasaría con el cambio, sin cobrar ni cambiar nada (R54): el front lo muestra antes de confirmar.
+     * Mismas validaciones que {@link #cambiar}, salvo la configuración de Wompi.
+     */
+    @Transactional(readOnly = true)
+    public CotizacionCambioResponse cotizar(Long salonId, CambioPlanRequest request) {
+        return cotizar(salon(salonId), request);
+    }
+
+    private CotizacionCambioResponse cotizar(Salon salon, CambioPlanRequest request) {
         Plan plan = request.plan();
         Periodo periodo = request.periodo();
         LocalDate hoy = LocalDate.now(clock);
@@ -81,25 +106,23 @@ public class CambioPlanService {
         if (salon.getPlan() == plan && salon.getPeriodo() == periodo) {
             throw new ReglaNegocioException("Ya tienes ese plan");
         }
-        if (cobroRepository.existsBySalonIdAndEstado(salonId, EstadoCobro.PENDIENTE)) {
+        if (cobroRepository.existsBySalonIdAndEstado(salon.getId(), EstadoCobro.PENDIENTE)) {
             throw new ReglaNegocioException("Ya tienes un pago en proceso. Espera a que termine");
         }
-        planService.validarEstilistas(salonId, plan);
+        planService.validarEstilistas(salon.getId(), plan);
 
+        int precio = negocio.precio(plan, periodo);
         if (esSubida(salon.getPlan(), salon.getPeriodo(), plan, periodo)) {
-            int monto = negocio.precio(plan, periodo) - Vigencia.credito(
-                    negocio.precio(salon.getPlan(), salon.getPeriodo()), salon.getVigenteHasta(), salon.getPeriodo(), hoy);
+            int credito = Vigencia.credito(negocio.precio(salon.getPlan(), salon.getPeriodo()),
+                    salon.getVigenteHasta(), salon.getPeriodo(), hoy);
+            int monto = precio - credito;
             if (monto >= MONTO_MINIMO) {
-                if (!wompiProperties.configurada()) {
-                    throw new PagosNoDisponiblesException();
-                }
-                Cobro cobro = cobroRecurrente.cambiarPlan(salon, plan, periodo, monto, correo);
-                return new CambioPlanResponse(CambioPlanResponse.Resultado.INMEDIATO, CobroResponse.desde(cobro),
-                        salonMapper.toResponse(salon));
+                return new CotizacionCambioResponse(CambioPlanResponse.Resultado.INMEDIATO, plan, periodo, precio,
+                        credito, monto, hoy);
             }
         }
-        salon.programarCambio(plan, periodo);
-        return new CambioPlanResponse(CambioPlanResponse.Resultado.PROGRAMADO, null, salonMapper.toResponse(salon));
+        return new CotizacionCambioResponse(CambioPlanResponse.Resultado.PROGRAMADO, plan, periodo, precio, 0, 0,
+                salon.getVigenteHasta().plusDays(1));
     }
 
     /** Quita el cambio programado: la renovación vuelve a cobrar el plan actual. */
