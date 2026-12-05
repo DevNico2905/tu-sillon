@@ -19,6 +19,7 @@ import com.devsenior.sillon.compartido.excepcion.ReglaNegocioException;
 import com.devsenior.sillon.pago.config.WompiProperties;
 import com.devsenior.sillon.pago.dto.CambioPlanRequest;
 import com.devsenior.sillon.pago.dto.CambioPlanResponse;
+import com.devsenior.sillon.pago.dto.CotizacionCambioResponse;
 import com.devsenior.sillon.pago.model.EstadoCobro;
 import com.devsenior.sillon.pago.model.MedioPago;
 import com.devsenior.sillon.pago.model.OrigenCobro;
@@ -207,5 +208,35 @@ class CambioPlanServiceTest {
         assertTrue(CambioPlanService.esSubida(Plan.SOLO, Periodo.MENSUAL, Plan.SOLO, Periodo.ANUAL));
         assertFalse(CambioPlanService.esSubida(Plan.EQUIPO, Periodo.MENSUAL, Plan.SOLO, Periodo.ANUAL));
         assertFalse(CambioPlanService.esSubida(Plan.EQUIPO, Periodo.ANUAL, Plan.EQUIPO, Periodo.MENSUAL));
+    }
+
+    @Test
+    void cotizar_subida_diceCuantoSeCobraHoySinCobrarNiCambiarNada() {
+        sinPagosEnProceso();
+
+        CotizacionCambioResponse c = servicio.cotizar(1L, new CambioPlanRequest(Plan.EQUIPO, Periodo.MENSUAL));
+
+        assertEquals(CambioPlanResponse.Resultado.INMEDIATO, c.resultado());
+        assertEquals(79900, c.precio());
+        assertEquals(19950, c.credito());
+        assertEquals(59950, c.monto());
+        assertEquals(HOY, c.aplicaDesde());
+        assertEquals(Plan.SOLO, salon.getPlan());
+        verify(wompi, never()).cobrar(anyLong(), any(), anyInt(), anyString(), anyString());
+    }
+
+    @Test
+    void cotizar_bajada_diceDesdeCuandoAplicaYQueNoSeCobraHoy() {
+        salon.setPlan(Plan.EQUIPO);
+        sinPagosEnProceso();
+        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(1L, Rol.ESTILISTA)).thenReturn(1L);
+
+        CotizacionCambioResponse c = servicio.cotizar(1L, new CambioPlanRequest(Plan.SOLO, Periodo.MENSUAL));
+
+        assertEquals(CambioPlanResponse.Resultado.PROGRAMADO, c.resultado());
+        assertEquals(39900, c.precio());
+        assertEquals(0, c.monto());
+        assertEquals(LocalDate.of(2026, 12, 1), c.aplicaDesde());
+        assertFalse(salon.tieneCambioProgramado());
     }
 }
