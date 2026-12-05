@@ -63,5 +63,7 @@ public class CreditosService {
             int salones = salonRepository.renovarCupo(plan, negocio.cupoIa(plan));
             log.info("Cupo de IA renovado: plan {} → {} salones", plan, salones);
         }
+        int enPrueba = salonRepository.renovarCupoPrueba(negocio.cupoIaPrueba());
+        log.info("Cupo de IA renovado: prueba gratis → {} salones", enPrueba);
     }
 }

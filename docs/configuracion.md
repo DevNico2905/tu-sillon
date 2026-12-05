@@ -35,9 +35,14 @@ La base es **segura por defecto** ([ADR-0008](adr/0008-configuracion-segura-por-
 | `CORS_ORIGENES` | ✅ | Origen(es) del frontend, separados por coma: `https://app.midominio.com` |
 | `GEMINI_LLAVE` | Para IA | Llave de Gemini (proveedor principal) |
 | `CLAUDE_LLAVE` | Opcional | Llave del proveedor de respaldo |
+| `WOMPI_URL` | Para pagos | `https://production.wompi.co/v1` en producción (por defecto, el sandbox) |
+| `WOMPI_LLAVE_PUBLICA` | Para pagos | `pub_prod_…`. No es secreta: el front tokeniza con ella |
+| `WOMPI_LLAVE_PRIVADA` | Para pagos | `prv_prod_…` |
+| `WOMPI_SECRETO_EVENTOS` | Para pagos | Secreto de eventos, para verificar el webhook |
+| `WOMPI_SECRETO_INTEGRIDAD` | Para pagos | Secreto de integridad, para firmar cada cobro |
 | `PORT` | Según la plataforma | Puerto HTTP. Por defecto 8080 |
 
-**Sin IA, la app arranca igual** (y sin pagos, cuando lleguen con el B15): esas funciones responden 502 o 503 hasta que se configuren. Lo que **impide arrancar** es que falte cualquier variable marcada ✅.
+**Sin IA o sin Wompi, la app arranca igual:** esas funciones responden 502 o 503 hasta que se configuren. Lo que **impide arrancar** es que falte cualquier variable marcada ✅.
 
 ## Desarrollo local: `secrets.properties`
 
@@ -47,6 +52,7 @@ Copia `secrets.example.properties` y llena lo que vayas a usar:
 |---|---|
 | `sillon.jwt.secreto` | **Siempre**: sin ella la app no arranca |
 | `sillon.ia.openai.llave` | Recordatorios y chatbot con Gemini real |
+| `sillon.wompi.llave-publica`, `sillon.wompi.llave-privada`, `sillon.wompi.secreto-eventos`, `sillon.wompi.secreto-integridad` | Cobrar en el sandbox de Wompi. Están en el panel de Wompi, en modo de pruebas, en Desarrolladores |
 
 La base de datos local **no** va en `secrets.properties`: la define `application.properties` y la crea `compose.yaml`.
 
@@ -60,6 +66,7 @@ La base de datos local **no** va en `secrets.properties`: la define `application
 | `precio-equipo-mensual` · `precio-equipo-anual` | 79900 · 799000 | Precio del plan Equipo en pesos, con IVA |
 | `cupo-ia-solo` · `cupo-ia-equipo` | 1000 · 3000 | Respuestas de IA por mes (uso justo, R46). Gratis no tiene IA |
 | `max-estilistas-solo` | 1 | Estilistas activos del plan Solo (R9). Gratis y Equipo no tienen límite |
+| `dias-prueba` · `cupo-ia-prueba` | 14 · 200 | Prueba gratis del plan Equipo (R50) |
 | `sillon.zona-horaria` | `America/Bogota` | Zona del bean `Clock` |
 
 ### Seguridad
@@ -93,6 +100,14 @@ Los límites de peticiones **no** son propiedades: viven en el enum `ReglaLimite
 | `openai.modelo` | `gemini-3.5-flash-lite` |
 | `openai.precio-entrada-millon` / `precio-salida-millon` | 0.30 / 2.50 USD por millón de tokens, para la factura estimada |
 | `claude.url` · `claude.modelo` | `https://api.anthropic.com` · `claude-haiku-4-5` |
+
+### Wompi (`sillon.wompi.*`)
+
+| Propiedad | Valor |
+|---|---|
+| `url` | `https://sandbox.wompi.co/v1` (variable `WOMPI_URL`) |
+| `llave-publica` · `llave-privada` · `secreto-eventos` · `secreto-integridad` | En `secrets.properties` (local) o en variables de entorno (producción) |
+| `timeout-segundos` | 15 |
 
 ### Perfil `prod` (`application-prod.properties`)
 

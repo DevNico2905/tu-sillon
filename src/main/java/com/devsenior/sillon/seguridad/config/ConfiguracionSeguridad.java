@@ -51,7 +51,6 @@ public class ConfiguracionSeguridad {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/publico/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/pagos/webhook").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/pagos/resultado").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Administración de la plataforma
                         .requestMatchers("/api/admin/**").hasRole(ADMIN)

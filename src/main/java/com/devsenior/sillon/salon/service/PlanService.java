@@ -62,6 +62,18 @@ public class PlanService {
         if (pago && request.vigenteHasta().isBefore(LocalDate.now(clock))) {
             throw new ReglaNegocioException("La fecha de vigencia ya pasó");
         }
+        validarEstilistas(salonId, plan);
+
+        if (pago) {
+            activar(salon, plan, request.periodo(), request.vigenteHasta());
+        } else {
+            pasarAGratis(salon);
+        }
+        return salonMapper.toResponse(salonRepository.save(salon));
+    }
+
+    /** 409 si el plan no permite los estilistas activos que tiene el salón (R9). */
+    public void validarEstilistas(Long salonId, Plan plan) {
         OptionalInt maximo = negocio.maxEstilistas(plan);
         if (maximo.isPresent()) {
             long activos = usuarioRepository.countBySalonIdAndRolAndActivoTrue(salonId, Rol.ESTILISTA);
@@ -70,12 +82,25 @@ public class PlanService {
                         + nombre(plan) + " permite " + maximo.getAsInt() + ". Desactiva a los demás primero");
             }
         }
+    }
 
+    /** Pone un plan pago (asignado a mano o pagado) con su cupo de IA completo. Termina la prueba si había. */
+    public void activar(Salon salon, Plan plan, Periodo periodo, LocalDate vigenteHasta) {
         salon.setPlan(plan);
-        salon.setPeriodo(pago ? request.periodo() : null);
-        salon.setVigenteHasta(pago ? request.vigenteHasta() : null);
+        salon.setPeriodo(periodo);
+        salon.setVigenteHasta(vigenteHasta);
         salon.setCreditosIa(negocio.cupoIa(plan));
-        return salonMapper.toResponse(salonRepository.save(salon));
+        salon.setEnPrueba(false);
+    }
+
+    /** Vuelve a GRATIS sin borrar nada del salón: ni citas, ni clientes, ni equipo (R51). */
+    public void pasarAGratis(Salon salon) {
+        salon.setPlan(Plan.GRATIS);
+        salon.setPeriodo(null);
+        salon.setVigenteHasta(null);
+        salon.setCreditosIa(0);
+        salon.setEnPrueba(false);
+        salon.setRenovacionAutomatica(false);
     }
 
     private PlanResponse describir(Plan plan) {

@@ -30,7 +30,7 @@ class CreditosServiceTest {
     @BeforeEach
     void setUp() {
         creditosService = new CreditosService(salonRepository,
-                new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1));
+                new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1, 14, 200));
     }
 
     @Test
@@ -74,12 +74,13 @@ class CreditosServiceTest {
     }
 
     @Test
-    void renovarCupos_daACadaPlanSuCupoDelMes() {
+    void renovarCupos_daACadaPlanSuCupoDelMesYALasPruebasElSuyo() {
         creditosService.renovarCupos();
 
         verify(salonRepository).renovarCupo(Plan.GRATIS, 0);
         verify(salonRepository).renovarCupo(Plan.SOLO, 1000);
         verify(salonRepository).renovarCupo(Plan.EQUIPO, 3000);
+        verify(salonRepository).renovarCupoPrueba(200);
     }
 
     private Salon salon(Plan plan, int cupo) {

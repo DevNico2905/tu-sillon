@@ -47,7 +47,7 @@ class PlanServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
 
-    private final NegocioProperties negocio = new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1);
+    private final NegocioProperties negocio = new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1, 14, 200);
     private PlanService planService;
     private Salon salon;
 

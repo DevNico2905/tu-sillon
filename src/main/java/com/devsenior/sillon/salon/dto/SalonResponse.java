@@ -17,6 +17,10 @@ public record SalonResponse(
         ConfiguracionResponse configuracion,
         LocalDateTime fechaCreacion,
         Periodo periodo,
-        LocalDate vigenteHasta
+        LocalDate vigenteHasta,
+        boolean enPrueba,
+        boolean pruebaUsada,
+        boolean renovacionAutomatica,
+        String medioPago
 ) {
 }

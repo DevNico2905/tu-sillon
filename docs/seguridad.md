@@ -11,7 +11,7 @@
 | Sesiones | CSRF sobre `/refresh` | Cookie `SameSite=Strict` + lista blanca de CORS |
 | Cupo de IA | Agotarlo desde el chat público | Rate limit por IP y **por salón**, para que rotar IPs no sirva |
 | Agenda | Llenarla con reservas falsas | Rate limit por IP y por salón en reservas |
-| Pagos | Webhooks falsificados o repetidos | Firma del evento de Wompi verificada e idempotencia por id de evento (B15) |
+| Pagos | Webhooks falsificados o repetidos | Checksum del evento de Wompi verificado en tiempo constante; un cobro resuelto no se vuelve a aplicar (R49) |
 | Firma de tokens | Secreto conocido o débil | Secreto obligatorio de 32 caracteres o más, sin valor por defecto, validado al arrancar |
 | Servidor | Ejecución remota tras una vulnerabilidad | Contenedor sin root, `.jar` de solo lectura |
 | Dependencias | Vulnerabilidades conocidas | Dependabot semanal + CI |
@@ -96,7 +96,9 @@ Ver [ADR-0008](adr/0008-configuracion-segura-por-defecto.md) y [`configuracion.m
 
 ## Pagos
 
-- Stripe se retiró en el B14. Con el B15, el webhook de Wompi verificará la firma del evento con el secreto de eventos y será idempotente por id de evento, en la misma transacción que el efecto.
+- El webhook de Wompi verifica el checksum (SHA-256 de las propiedades firmadas, el timestamp y el secreto de eventos) antes de leer nada. Sin checksum válido: 400.
+- Cada cobro lleva la firma de integridad de Wompi (referencia, monto en centavos, moneda y secreto de integridad), así nadie puede cambiar el monto en el camino.
+- Idempotencia: el webhook y la consulta de respaldo comparten el mismo código, y un cobro resuelto no se vuelve a aplicar.
 - Los datos de la tarjeta van del navegador directo a Wompi: nunca pasan por la API de Sillón.
 - El precio lo decide el backend: el cliente nunca envía montos ni ids de precio (R22).
 

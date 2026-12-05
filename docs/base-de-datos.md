@@ -11,6 +11,7 @@ erDiagram
     SALONES ||--o{ CLIENTES : "atiende"
     SALONES ||--o{ CITAS : "agenda"
     SALONES ||--o{ SOLICITUDES_CONTACTO : "recibe"
+    SALONES ||--o{ COBROS : "paga"
     USUARIOS ||--o{ CITAS : "atiende como estilista"
     USUARIOS ||--o{ ESTILISTA_SERVICIOS : ""
     SERVICIOS ||--o{ ESTILISTA_SERVICIOS : ""
@@ -25,6 +26,10 @@ erDiagram
         int creditos_ia "cupo de IA del mes, >= 0"
         varchar periodo "MENSUAL | ANUAL, null en GRATIS"
         date vigente_hasta "null en GRATIS"
+        bigint fuente_pago_id "fuente de Wompi"
+        boolean renovacion_automatica
+        boolean en_prueba
+        boolean prueba_usada "una prueba por salón"
         time hora_apertura
         time hora_cierre
         int intervalo_minutos
@@ -73,6 +78,17 @@ erDiagram
         varchar motivo
         varchar estado
     }
+    COBROS {
+        bigint id PK
+        bigint salon_id FK
+        varchar referencia UK "la que se envía a Wompi"
+        varchar wompi_transaccion_id UK
+        varchar plan "SOLO | EQUIPO"
+        varchar periodo "MENSUAL | ANUAL"
+        int monto "pesos, > 0"
+        varchar medio "CARD | NEQUI"
+        varchar estado "PENDIENTE | APROBADO | RECHAZADO"
+    }
     SESIONES_REFRESCO {
         bigint id PK
         bigint usuario_id FK
@@ -95,14 +111,15 @@ PostgreSQL **no crea índices automáticamente en las llaves foráneas**. Cada �
 | `idx_citas_salon_inicio` | La agenda del día del salón (`GET /api/citas?fecha=`) |
 | `idx_citas_cliente`, `idx_citas_servicio` | Búsquedas por cliente o servicio, y verificación de las FK |
 | `idx_servicios_salon` | Catálogo del salón |
-| `idx_usuarios_salon_rol` | Listar los estilistas de un salón y contar los del plan GRATIS |
+| `idx_usuarios_salon_rol` | Listar los estilistas de un salón y contar los activos del plan Solo |
 | `idx_estilista_servicios_servicio` | Estilistas que ofrecen un servicio |
 | `idx_solicitudes_salon_fecha` | Bandeja de solicitudes, de la más reciente a la más antigua |
+| `idx_cobros_salon_fecha` | Historial de cobros del salón y buscar si hay uno en proceso |
 | `idx_sesion_familia` | Revocar una sesión completa |
 | `idx_sesion_expira_absoluto` | Limpieza diaria de sesiones vencidas |
 | `idx_sesion_usuario` | Sesiones de un usuario |
 
-Los `unique` (`slug`, `email`, `hash`, `salon_id + telefono`) ya crean su propio índice.
+Los `unique` (`slug`, `email`, `hash`, `salon_id + telefono`, `referencia` y `wompi_transaccion_id` de los cobros) ya crean su propio índice.
 
 ## Integridad en la base de datos
 
