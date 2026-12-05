@@ -14,7 +14,7 @@ Sillón es una imagen Docker y corre en cualquier plataforma de contenedores (Re
 2. **Variables de entorno:** todas las marcadas como obligatorias en [`configuracion.md`](configuracion.md#variables-de-entorno-de-producción), con `SPRING_PROFILES_ACTIVE=prod`.
 3. **Red:** el contenedor **solo** debe recibir tráfico del proxy o balanceador de la plataforma, nunca directamente de internet. La IP real del cliente depende de esto ([ADR-0007](adr/0007-ip-real-con-forward-headers-native.md)).
 4. **Dominio:** la API y el frontend en el mismo sitio (`api.dominio.com` y `app.dominio.com`), con HTTPS en los dos. Sin esto, la cookie de sesión no funciona en Safari.
-5. **Pagos:** con el B15, el webhook de Wompi apuntará a `https://api.dominio.com/api/pagos/webhook` (ver [`integraciones.md`](integraciones.md#pagos-wompi)).
+5. **Pagos:** las cinco variables `WOMPI_*` de producción y, en el panel de Wompi, el webhook apuntando a `https://api.dominio.com/api/pagos/webhook` (ver [`integraciones.md`](integraciones.md#pagos-wompi)).
 6. **Verificación después del despliegue:**
    ```bash
    API=https://api.dominio.com

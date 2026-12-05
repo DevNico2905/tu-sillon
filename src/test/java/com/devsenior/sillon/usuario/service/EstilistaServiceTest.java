@@ -72,7 +72,7 @@ class EstilistaServiceTest {
 
     @BeforeEach
     void setUp() {
-        NegocioProperties negocio = new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1);
+        NegocioProperties negocio = new NegocioProperties(39900, 399000, 79900, 799000, 1000, 3000, 1, 14, 200);
         estilistaService = new EstilistaService(usuarioRepository, servicioRepository, salonService,
                 new EstilistaMapper(), passwordEncoder, negocio, citaRepository, clock, sesionService);
         salon = new Salon();

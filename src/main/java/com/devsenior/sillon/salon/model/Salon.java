@@ -54,6 +54,24 @@ public class Salon {
     /** Último día pagado del plan. Null en GRATIS. */
     private LocalDate vigenteHasta;
 
+    /** Fuente de pago de Wompi que se cobra en cada renovación (R48). Null si nunca pagó. */
+    private Long fuentePagoId;
+
+    /** Descripción del medio para mostrar, por ejemplo "VISA •••• 4242" o "Nequi •••• 1111". */
+    @Column(length = 40)
+    private String medioPago;
+
+    @Column(nullable = false)
+    private boolean renovacionAutomatica;
+
+    /** El plan actual es la prueba gratis (R50). */
+    @Column(nullable = false)
+    private boolean enPrueba;
+
+    /** Cada salón tiene una sola prueba gratis (R50). */
+    @Column(nullable = false)
+    private boolean pruebaUsada;
+
     @Embedded
     private ConfiguracionSalon configuracion;
 
@@ -143,6 +161,46 @@ public class Salon {
 
     public void setVigenteHasta(LocalDate vigenteHasta) {
         this.vigenteHasta = vigenteHasta;
+    }
+
+    public Long getFuentePagoId() {
+        return fuentePagoId;
+    }
+
+    public void setFuentePagoId(Long fuentePagoId) {
+        this.fuentePagoId = fuentePagoId;
+    }
+
+    public String getMedioPago() {
+        return medioPago;
+    }
+
+    public void setMedioPago(String medioPago) {
+        this.medioPago = medioPago;
+    }
+
+    public boolean isRenovacionAutomatica() {
+        return renovacionAutomatica;
+    }
+
+    public void setRenovacionAutomatica(boolean renovacionAutomatica) {
+        this.renovacionAutomatica = renovacionAutomatica;
+    }
+
+    public boolean isEnPrueba() {
+        return enPrueba;
+    }
+
+    public void setEnPrueba(boolean enPrueba) {
+        this.enPrueba = enPrueba;
+    }
+
+    public boolean isPruebaUsada() {
+        return pruebaUsada;
+    }
+
+    public void setPruebaUsada(boolean pruebaUsada) {
+        this.pruebaUsada = pruebaUsada;
     }
 
     public ConfiguracionSalon getConfiguracion() {

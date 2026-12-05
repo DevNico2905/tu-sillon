@@ -7,10 +7,41 @@ Sillón le cobra a los **salones** su plan (Solo o Equipo, mensual o anual) con 
 | Ticket | Qué agrega |
 |---|---|
 | B14 | Planes, precios y cupo de IA en el backend. Se retira Stripe |
-| B15 | Fuente de pago (tarjeta o Nequi), primer cobro, webhook firmado e idempotente, historial de cobros |
-| B16 | Renovación automática: tarea diaria, reintentos los días 1, 3 y 5, 7 días de gracia y paso a Gratis |
+| B15 | Fuente de pago (tarjeta o Nequi), primer cobro, webhook firmado e idempotente, consulta de respaldo, historial de cobros, prueba gratis de 14 días y paso a Gratis al vencer |
+| B16 | Renovación automática: cobro diario de los planes que vencen, reintentos los días 1, 3 y 5 dentro de los 7 días de gracia, y cambio de plan |
 
 Wompi no tiene motor de suscripciones: guarda el medio de pago y cobra cuando Sillón se lo pide. El ciclo de renovación es de Sillón.
+
+### Flujo de un pago (R48, R49)
+
+```mermaid
+sequenceDiagram
+    participant N as Navegador
+    participant W as Wompi
+    participant A as API de Sillón
+    N->>A: GET /api/pagos/aceptacion
+    A->>W: GET /merchants/{llave pública}
+    A-->>N: llave pública y tokens de aceptación
+    N->>W: tokenizar tarjeta o Nequi (llave pública)
+    W-->>N: token
+    N->>A: POST /api/pagos/suscripcion (plan, periodo, token, aceptaciones)
+    A->>W: POST /payment_sources (llave privada)
+    A->>W: POST /transactions (precio del backend, referencia, firma de integridad)
+    A-->>N: cobro PENDIENTE
+    W-->>A: webhook transaction.updated (checksum)
+    N->>A: GET /api/pagos/cobros/{id} (si sigue pendiente, la API consulta a Wompi)
+    A-->>N: APROBADO o RECHAZADO
+```
+
+- **Los datos de la tarjeta nunca pasan por la API:** el navegador los manda directo a Wompi.
+- **Respaldo del webhook:** si el cobro sigue pendiente, `GET /api/pagos/cobros/{id}` le pregunta a Wompi. Así funciona en local, donde Wompi no puede llegar a `localhost`, y si un webhook se pierde.
+- **Idempotencia:** el webhook y la consulta comparten `ResolucionCobro`. Un cobro resuelto no se vuelve a aplicar.
+
+### Probar en el sandbox
+
+1. Crea la cuenta en Wompi y, en modo de pruebas, copia las llaves y los dos secretos a `secrets.properties` (ver [`configuracion.md`](configuracion.md)).
+2. Usa los datos de prueba de la documentación de Wompi: hay una tarjeta que se aprueba y otra que se rechaza, y números de Nequi que se aprueban o se rechazan.
+3. El webhook en local no hace falta (ver el respaldo). En producción se configura en el panel de Wompi hacia `https://api.dominio.com/api/pagos/webhook`.
 
 **El anticipo de una cita no pasa por Sillón:** el cliente le paga a la llave Bre-B del salón y el dueño lo marca como recibido. Así Sillón no maneja dinero de terceros.
 

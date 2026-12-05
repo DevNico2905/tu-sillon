@@ -13,7 +13,7 @@ Agenda inteligente para barberías y salones de belleza. Es un **SaaS multi-inqu
 | Lenguaje y framework | Java 17, Spring Boot 4.1, Maven |
 | Persistencia | Spring Data JPA · PostgreSQL 17 en todos los entornos · migraciones con Flyway |
 | Seguridad | Spring Security · access token JWT (15 min) · refresh token en cookie httpOnly con rotación · BCrypt · rate limit con Bucket4j · CORS por lista blanca |
-| Planes y pagos | Gratis, Solo y Equipo en pesos (precios en la configuración). Cobro con Wompi desde el B15 |
+| Planes y pagos | Gratis, Solo y Equipo en pesos (precios en la configuración). Cobro con Wompi (tarjeta o Nequi), prueba gratis de 14 días y webhook con checksum |
 | IA | Gemini por HTTP (formato OpenAI) con `RestClient`, respaldo con formato Claude, cupo mensual de uso justo |
 | Documentación de la API | springdoc-openapi (Swagger UI, solo en desarrollo) |
 | Calidad | JUnit 5 + Mockito · GitHub Actions en cada PR · Dependabot |
@@ -93,6 +93,9 @@ Para la IA y los pagos hacen falta más llaves; está todo en [`docs/configuraci
 | GET | `/api/solicitudes` | DUENO |
 | PATCH | `/api/solicitudes/{id}/atendida` | DUENO |
 | GET | `/api/publico/planes` | Público |
+| GET | `/api/pagos/aceptacion` · `/api/pagos/cobros` · `/api/pagos/cobros/{id}` | DUENO |
+| POST | `/api/pagos/suscripcion` · `/api/pagos/suscripcion/cancelar` · `/api/pagos/prueba` | DUENO |
+| POST | `/api/pagos/webhook` | Wompi (checksum) |
 | GET | `/api/admin/salones` | ADMIN |
 | PUT | `/api/admin/salones/{id}/plan` | ADMIN |
 

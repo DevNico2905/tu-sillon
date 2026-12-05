@@ -17,7 +17,9 @@ public record NegocioProperties(
         int precioEquipoAnual,
         int cupoIaSolo,
         int cupoIaEquipo,
-        int maxEstilistasSolo
+        int maxEstilistasSolo,
+        int diasPrueba,
+        int cupoIaPrueba
 ) {
 
     /** Precio en pesos de un plan pago (R45). GRATIS no tiene precio. */
