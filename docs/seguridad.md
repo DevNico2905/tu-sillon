@@ -83,7 +83,7 @@ Decisión en [ADR-0007](adr/0007-ip-real-con-forward-headers-native.md). En prod
 ## CORS
 
 - Lista blanca exacta en `CORS_ORIGENES`, validada al arrancar: sin `*`, sin barra final y sin placeholders, y `https://` obligatorio salvo para `http://localhost`.
-- Métodos: `GET`, `POST`, `PUT`, `PATCH`. Headers: `Authorization` y `Content-Type`. Con `allowCredentials=true` para la cookie de sesión.
+- Métodos: `GET`, `POST`, `PUT`, `PATCH`, `DELETE` (este último para cancelar un cambio de plan programado, R54). Headers: `Authorization` y `Content-Type`. Con `allowCredentials=true` para la cookie de sesión.
 - CORS **no es autenticación**: solo controla lo que el navegador deja leer a JavaScript. `curl` lo ignora.
 
 ## Configuración segura por defecto

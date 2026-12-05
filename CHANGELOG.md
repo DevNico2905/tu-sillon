@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). C
 ## [Sin publicar]
 
 ### Corregido
+- **CORS permite `DELETE`:** el navegador no podía cancelar un cambio de plan programado (`DELETE /api/pagos/cambio-plan`, R54) porque el preflight solo aceptaba `GET`, `POST`, `PUT` y `PATCH`. Lo encontró la prueba de punta a punta de la F5.
 - **B11 · `Retry-After` visible para el front:** CORS expone la cabecera, que el navegador ocultaba en las respuestas a otro origen. Sin ella, el front no podía mostrar la cuenta regresiva de un 429.
 
 ### Agregado

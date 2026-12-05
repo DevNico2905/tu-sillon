@@ -16,7 +16,8 @@ public class ConfiguracionCors {
     public CorsConfigurationSource corsConfigurationSource(CorsProperties propiedades) {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(propiedades.origenesPermitidos());
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH"));
+        // DELETE: cancelar un cambio de plan programado (R54)
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         // Sin esto el navegador oculta Retry-After al front y el 429 no puede mostrar la cuenta regresiva (R38, R39)
         config.setExposedHeaders(List.of("Retry-After"));

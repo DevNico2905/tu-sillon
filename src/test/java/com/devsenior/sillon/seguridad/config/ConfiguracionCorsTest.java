@@ -20,6 +20,11 @@ class ConfiguracionCorsTest {
     }
 
     @Test
+    void permiteLosMetodosQueUsaElFront_incluidoDeleteParaCancelarUnCambioDePlan() {
+        assertThat(config.getAllowedMethods()).containsExactlyInAnyOrder("GET", "POST", "PUT", "PATCH", "DELETE");
+    }
+
+    @Test
     void permiteCredencialesSoloAlOrigenConfigurado() {
         assertThat(config.getAllowCredentials()).isTrue();
         assertThat(config.getAllowedOrigins()).containsExactly("https://sillon.nick-bern.com");
