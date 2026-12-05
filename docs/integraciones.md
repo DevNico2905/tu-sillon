@@ -8,7 +8,7 @@ Sillón le cobra a los **salones** su plan (Solo o Equipo, mensual o anual) con 
 |---|---|
 | B14 | Planes, precios y cupo de IA en el backend. Se retira Stripe |
 | B15 | Fuente de pago (tarjeta o Nequi), primer cobro, webhook firmado e idempotente, consulta de respaldo, historial de cobros, prueba gratis de 14 días y paso a Gratis al vencer |
-| B16 | Renovación automática: cobro diario de los planes que vencen, reintentos los días 1, 3 y 5 dentro de los 7 días de gracia, y cambio de plan |
+| B16 | Renovación automática con reintentos los días 1, 3 y 5 de los 7 días de gracia, cambio del medio de pago y cambio de plan con prorrateo |
 
 Wompi no tiene motor de suscripciones: guarda el medio de pago y cobra cuando Sillón se lo pide. El ciclo de renovación es de Sillón.
 
@@ -37,11 +37,27 @@ sequenceDiagram
 - **Respaldo del webhook:** si el cobro sigue pendiente, `GET /api/pagos/cobros/{id}` le pregunta a Wompi. Así funciona en local, donde Wompi no puede llegar a `localhost`, y si un webhook se pierde.
 - **Idempotencia:** el webhook y la consulta comparten `ResolucionCobro`. Un cobro resuelto no se vuelve a aplicar.
 
+### Renovación y reintentos (R52)
+
+El job `RenovacionService` corre todos los días a las 06:00 de Bogotá y cobra a la fuente guardada, sin el dueño enfrente:
+
+| Día | Qué pasa |
+|---|---|
+| Último día pagado (`vigenteHasta`) | Primer intento. Si se aprueba, el cliente nunca ve la gracia |
+| Días 1, 3 y 5 después | Reintentos. El plan sigue activo y el panel muestra el aviso de pago fallido (`enGracia`) |
+| Día 8 | `VencimientoService` pasa el salón a Gratis (R51) |
+
+- **La fecha de corte no se corre:** el ciclo nuevo empieza el día siguiente al renovado, aunque se cobre en un reintento.
+- **Cambiar el medio en gracia** (`PUT /api/pagos/medio`) cobra de inmediato, sin esperar al siguiente reintento (R53).
+- **Cobros sin respuesta:** si Wompi no responde al crear la transacción, el cobro queda en proceso con su referencia; el webhook lo encuentra por la referencia. Si en 24 horas nadie lo confirma, queda rechazado.
+- **Cambio de plan (R54):** subir cobra la diferencia prorrateada y empieza un ciclo hoy; bajar se programa y lo cobra la renovación.
+
 ### Probar en el sandbox
 
 1. Crea la cuenta en Wompi y, en modo de pruebas, copia las llaves y los dos secretos a `secrets.properties` (ver [`configuracion.md`](configuracion.md)).
 2. Usa los datos de prueba de la documentación de Wompi: hay una tarjeta que se aprueba y otra que se rechaza, y números de Nequi que se aprueban o se rechazan.
-3. El webhook en local no hace falta (ver el respaldo). En producción se configura en el panel de Wompi hacia `https://api.dominio.com/api/pagos/webhook`.
+3. Para probar la renovación sin esperar días, `scripts/probar-b16.mjs` corre la base local hacia atrás en el tiempo (mueve `vigente_hasta`) y llama a `POST /api/admin/pagos/jobs` (R55).
+4. El webhook en local no hace falta (ver el respaldo). En producción se configura en el panel de Wompi hacia `https://api.dominio.com/api/pagos/webhook`.
 
 **El anticipo de una cita no pasa por Sillón:** el cliente le paga a la llave Bre-B del salón y el dueño lo marca como recibido. Así Sillón no maneja dinero de terceros.
 

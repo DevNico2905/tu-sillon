@@ -15,10 +15,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
-/** Un intento de cobrarle un plan a un salón con Wompi (R48, R49). */
+/** Un intento de cobrarle un plan a un salón con Wompi (R48, R49, R52, R54). */
 @Entity
 @Table(name = "cobros")
 public class Cobro {
@@ -64,6 +65,17 @@ public class Cobro {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private EstadoCobro estado;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 15)
+    private OrigenCobro origen = OrigenCobro.SUSCRIPCION;
+
+    /** 1 en el primer intento; en las renovaciones sube con cada reintento del mismo ciclo (R52). */
+    @Column(nullable = false)
+    private int intento = 1;
+
+    /** Solo en las renovaciones: el vigenteHasta del ciclo que se está renovando. */
+    private LocalDate cicloHasta;
 
     /** Por qué se rechazó, en palabras de Wompi. */
     private String motivo;
@@ -168,6 +180,30 @@ public class Cobro {
 
     public void setEstado(EstadoCobro estado) {
         this.estado = estado;
+    }
+
+    public OrigenCobro getOrigen() {
+        return origen;
+    }
+
+    public void setOrigen(OrigenCobro origen) {
+        this.origen = origen;
+    }
+
+    public int getIntento() {
+        return intento;
+    }
+
+    public void setIntento(int intento) {
+        this.intento = intento;
+    }
+
+    public LocalDate getCicloHasta() {
+        return cicloHasta;
+    }
+
+    public void setCicloHasta(LocalDate cicloHasta) {
+        this.cicloHasta = cicloHasta;
     }
 
     public String getMotivo() {

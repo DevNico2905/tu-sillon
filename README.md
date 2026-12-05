@@ -94,10 +94,13 @@ Para la IA y los pagos hacen falta más llaves; está todo en [`docs/configuraci
 | PATCH | `/api/solicitudes/{id}/atendida` | DUENO |
 | GET | `/api/publico/planes` | Público |
 | GET | `/api/pagos/aceptacion` · `/api/pagos/cobros` · `/api/pagos/cobros/{id}` | DUENO |
-| POST | `/api/pagos/suscripcion` · `/api/pagos/suscripcion/cancelar` · `/api/pagos/prueba` | DUENO |
+| POST | `/api/pagos/suscripcion` · `/api/pagos/suscripcion/cancelar` · `/api/pagos/suscripcion/reanudar` · `/api/pagos/cambio-plan` · `/api/pagos/prueba` | DUENO |
+| PUT | `/api/pagos/medio` | DUENO |
+| DELETE | `/api/pagos/cambio-plan` | DUENO |
 | POST | `/api/pagos/webhook` | Wompi (checksum) |
 | GET | `/api/admin/salones` | ADMIN |
 | PUT | `/api/admin/salones/{id}/plan` | ADMIN |
+| POST | `/api/admin/pagos/jobs` | ADMIN |
 
 Todos los errores usan el mismo formato: `codigo`, `error`, `mensaje`, `fecha`. El contrato completo está en [`SPEC.md`](SPEC.md#9-contrato-de-la-api).
 

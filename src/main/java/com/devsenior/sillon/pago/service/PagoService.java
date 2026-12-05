@@ -6,7 +6,9 @@ import com.devsenior.sillon.compartido.excepcion.RecursoNoEncontradoException;
 import com.devsenior.sillon.compartido.excepcion.ReglaNegocioException;
 import com.devsenior.sillon.pago.config.WompiProperties;
 import com.devsenior.sillon.pago.dto.AceptacionResponse;
+import com.devsenior.sillon.pago.dto.CambioMedioResponse;
 import com.devsenior.sillon.pago.dto.CobroResponse;
+import com.devsenior.sillon.pago.dto.MedioPagoRequest;
 import com.devsenior.sillon.pago.dto.SuscripcionRequest;
 import com.devsenior.sillon.pago.model.Cobro;
 import com.devsenior.sillon.pago.model.EstadoCobro;
@@ -16,22 +18,26 @@ import com.devsenior.sillon.salon.mapper.SalonMapper;
 import com.devsenior.sillon.salon.model.Periodo;
 import com.devsenior.sillon.salon.model.Plan;
 import com.devsenior.sillon.salon.model.Salon;
+import com.devsenior.sillon.salon.model.Vigencia;
 import com.devsenior.sillon.salon.repository.SalonRepository;
 import com.devsenior.sillon.salon.service.PlanService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Contratar un plan con Wompi, seguir el cobro, cancelar la renovación y la prueba gratis (R48 a R50). */
+/**
+ * Contratar un plan con Wompi, seguir el cobro, la prueba gratis (R48 a R50), cambiar el medio de pago y
+ * cancelar o reanudar la renovación (R53).
+ */
 @Service
 public class PagoService {
 
     private final ClienteWompi wompi;
     private final WompiProperties wompiProperties;
     private final ResolucionCobro resolucion;
+    private final CobroRecurrente cobroRecurrente;
     private final CobroRepository cobroRepository;
     private final SalonRepository salonRepository;
     private final SalonMapper salonMapper;
@@ -40,11 +46,13 @@ public class PagoService {
     private final Clock clock;
 
     public PagoService(ClienteWompi wompi, WompiProperties wompiProperties, ResolucionCobro resolucion,
-                       CobroRepository cobroRepository, SalonRepository salonRepository, SalonMapper salonMapper,
+                       CobroRecurrente cobroRecurrente, CobroRepository cobroRepository,
+                       SalonRepository salonRepository, SalonMapper salonMapper,
                        PlanService planService, NegocioProperties negocio, Clock clock) {
         this.wompi = wompi;
         this.wompiProperties = wompiProperties;
         this.resolucion = resolucion;
+        this.cobroRecurrente = cobroRecurrente;
         this.cobroRepository = cobroRepository;
         this.salonRepository = salonRepository;
         this.salonMapper = salonMapper;
@@ -77,7 +85,7 @@ public class PagoService {
         }
         if (tienePlanPagadoVigente(salon)) {
             throw new ReglaNegocioException("Ya tienes el plan " + nombre(salon.getPlan()) + " vigente hasta el "
-                    + salon.getVigenteHasta() + ". Cambiar de plan llega pronto");
+                    + salon.getVigenteHasta() + ". Para pasarte a otro usa Cambiar de plan");
         }
         if (cobroRepository.existsBySalonIdAndEstado(salonId, EstadoCobro.PENDIENTE)) {
             throw new ReglaNegocioException("Ya tienes un pago en proceso. Espera a que termine");
@@ -90,7 +98,7 @@ public class PagoService {
 
         Cobro cobro = new Cobro();
         cobro.setSalon(salon);
-        cobro.setReferencia("SILLON-" + salonId + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+        cobro.setReferencia(CobroRecurrente.referencia(salonId));
         cobro.setPlan(request.plan());
         cobro.setPeriodo(request.periodo());
         cobro.setMonto(negocio.precio(request.plan(), request.periodo()));
@@ -130,7 +138,10 @@ public class PagoService {
         return cobroRepository.findBySalonIdOrderByFechaCreacionDesc(salonId).stream().map(this::aRespuesta).toList();
     }
 
-    /** Apaga la renovación: el plan sigue hasta vigenteHasta y luego pasa a GRATIS (R51). */
+    /**
+     * Apaga la renovación: el plan sigue hasta vigenteHasta y luego pasa a GRATIS (R51).
+     * Si había un cambio de plan programado, se quita: ya no hay renovación que lo aplique.
+     */
     @Transactional
     public SalonResponse cancelarRenovacion(Long salonId) {
         Salon salon = salon(salonId);
@@ -138,7 +149,54 @@ public class PagoService {
             throw new ReglaNegocioException("No tienes una renovación activa");
         }
         salon.setRenovacionAutomatica(false);
+        salon.programarCambio(null, null);
         return salonMapper.toResponse(salon);
+    }
+
+    /** Vuelve a encender la renovación de un plan pagado y vigente, con la fuente que ya tiene guardada (R53). */
+    @Transactional
+    public SalonResponse reanudarRenovacion(Long salonId) {
+        Salon salon = salon(salonId);
+        if (salon.isRenovacionAutomatica()) {
+            throw new ReglaNegocioException("Tu renovación ya está activa");
+        }
+        if (!salon.tienePlanPagado() || salon.getVigenteHasta().isBefore(LocalDate.now(clock))
+                || salon.getFuentePagoId() == null || salon.getTipoMedioPago() == null) {
+            throw new ReglaNegocioException("No tienes un plan pagado vigente para renovar. Contrata uno");
+        }
+        salon.setRenovacionAutomatica(true);
+        return salonMapper.toResponse(salon);
+    }
+
+    /**
+     * Reemplaza el medio de pago guardado (R53). Orden de validación:
+     * 1. El salón tiene un plan pagado con renovación (409).
+     * 2. No hay otro cobro en proceso (409).
+     * 3. Wompi está configurado (503).
+     * Si el salón está en gracia, cobra la renovación de inmediato con el medio nuevo: no espera al siguiente
+     * reintento. Si Wompi no responde, no se cambia nada (502).
+     */
+    @Transactional
+    public CambioMedioResponse cambiarMedio(Long salonId, String correo, MedioPagoRequest request) {
+        Salon salon = salon(salonId);
+        if (!salon.tienePlanPagado() || !salon.isRenovacionAutomatica()) {
+            throw new ReglaNegocioException("El medio de pago se usa para renovar tu plan. No tienes una renovación activa");
+        }
+        if (cobroRepository.existsBySalonIdAndEstado(salonId, EstadoCobro.PENDIENTE)) {
+            throw new ReglaNegocioException("Ya tienes un pago en proceso. Espera a que termine");
+        }
+        exigirConfiguracion();
+
+        long fuenteId = wompi.crearFuente(request.medio(), request.token(), correo,
+                request.aceptacion(), request.aceptacionDatos());
+        salon.setFuentePagoId(fuenteId);
+        salon.setTipoMedioPago(request.medio());
+        salon.setMedioPago(request.descripcionMedio());
+
+        Cobro cobro = Vigencia.enGracia(salon.getVigenteHasta(), LocalDate.now(clock))
+                ? cobroRecurrente.renovar(salon, correo, true)
+                : null;
+        return new CambioMedioResponse(salonMapper.toResponse(salon), cobro == null ? null : CobroResponse.desde(cobro));
     }
 
     /** Prueba gratis del plan EQUIPO, una por salón y sin tarjeta (R50). */
@@ -181,7 +239,6 @@ public class PagoService {
     }
 
     private CobroResponse aRespuesta(Cobro c) {
-        return new CobroResponse(c.getId(), c.getReferencia(), c.getPlan(), c.getPeriodo(), c.getMonto(), c.getMedio(),
-                c.getMedioDescripcion(), c.getEstado(), c.getMotivo(), c.getFechaCreacion(), c.getFechaResolucion());
+        return CobroResponse.desde(c);
     }
 }

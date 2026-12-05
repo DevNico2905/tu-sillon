@@ -101,6 +101,9 @@ Ver [ADR-0008](adr/0008-configuracion-segura-por-defecto.md) y [`configuracion.m
 - Idempotencia: el webhook y la consulta de respaldo comparten el mismo código, y un cobro resuelto no se vuelve a aplicar.
 - Los datos de la tarjeta van del navegador directo a Wompi: nunca pasan por la API de Sillón.
 - El precio lo decide el backend: el cliente nunca envía montos ni ids de precio (R22).
+- Cobros sin el dueño enfrente (renovación, R52): nunca dos veces el mismo ciclo ni dos cobros en proceso por salón. Lo garantizan las reglas del job y, como segunda barrera, dos índices únicos parciales en `cobros`.
+- El prorrateo del cambio de plan (R54) también lo calcula el backend: el cliente solo envía plan y periodo.
+- Correr los jobs de cobro a mano (`POST /api/admin/pagos/jobs`) es solo para ADMIN.
 
 ## IA
 

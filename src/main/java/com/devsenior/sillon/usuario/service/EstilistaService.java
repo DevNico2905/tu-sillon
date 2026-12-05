@@ -155,17 +155,30 @@ public class EstilistaService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el estilista con id " + estilistaId));
     }
 
-    /** R9: solo el plan SOLO limita los estilistas activos. GRATIS y EQUIPO no tienen límite. */
+    /**
+     * R9: solo el plan SOLO limita los estilistas activos. GRATIS y EQUIPO no tienen límite.
+     * Si hay un cambio a SOLO programado (R54), también cuenta: así la renovación nunca encuentra
+     * un salón con más estilistas de los que permite el plan nuevo.
+     */
     private void validarCupoDelPlan(Salon salon) {
         OptionalInt maximo = negocio.maxEstilistas(salon.getPlan());
-        if (maximo.isEmpty()) {
+        OptionalInt maximoProgramado = salon.tieneCambioProgramado()
+                ? negocio.maxEstilistas(salon.getPlanSiguiente())
+                : OptionalInt.empty();
+        if (maximo.isEmpty() && maximoProgramado.isEmpty()) {
             return;
         }
         long activos = usuarioRepository.countBySalonIdAndRolAndActivoTrue(salon.getId(), Rol.ESTILISTA);
-        if (activos >= maximo.getAsInt()) {
+        if (maximo.isPresent() && activos >= maximo.getAsInt()) {
             throw new PagoRequeridoException("El plan Solo incluye " + maximo.getAsInt()
                     + (maximo.getAsInt() == 1 ? " estilista activo" : " estilistas activos")
                     + ". Pásate al plan Equipo para agregar más");
+        }
+        if (maximoProgramado.isPresent() && activos >= maximoProgramado.getAsInt()) {
+            throw new ReglaNegocioException("Programaste el cambio al plan Solo, que incluye "
+                    + maximoProgramado.getAsInt()
+                    + (maximoProgramado.getAsInt() == 1 ? " estilista activo" : " estilistas activos")
+                    + ". Cancela el cambio de plan para agregar más");
         }
     }
 

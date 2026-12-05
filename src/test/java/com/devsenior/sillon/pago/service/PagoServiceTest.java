@@ -1,6 +1,8 @@
 package com.devsenior.sillon.pago.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,11 +17,14 @@ import static org.mockito.Mockito.when;
 import com.devsenior.sillon.compartido.config.NegocioProperties;
 import com.devsenior.sillon.compartido.excepcion.ReglaNegocioException;
 import com.devsenior.sillon.pago.config.WompiProperties;
+import com.devsenior.sillon.pago.dto.CambioMedioResponse;
 import com.devsenior.sillon.pago.dto.CobroResponse;
+import com.devsenior.sillon.pago.dto.MedioPagoRequest;
 import com.devsenior.sillon.pago.dto.SuscripcionRequest;
 import com.devsenior.sillon.pago.model.Cobro;
 import com.devsenior.sillon.pago.model.EstadoCobro;
 import com.devsenior.sillon.pago.model.MedioPago;
+import com.devsenior.sillon.pago.model.OrigenCobro;
 import com.devsenior.sillon.pago.repository.CobroRepository;
 import com.devsenior.sillon.salon.dto.SalonResponse;
 import com.devsenior.sillon.salon.mapper.SalonMapper;
@@ -72,8 +77,11 @@ class PagoServiceTest {
 
     private PagoService servicio(WompiProperties propiedades) {
         PlanService planService = new PlanService(negocio, salonRepository, usuarioRepository, new SalonMapper(), clock);
-        return new PagoService(wompi, propiedades, new ResolucionCobro(planService, clock), cobroRepository,
-                salonRepository, new SalonMapper(), planService, negocio, clock);
+        ResolucionCobro resolucion = new ResolucionCobro(planService, clock);
+        CobroRecurrente recurrente = new CobroRecurrente(wompi, resolucion, cobroRepository, salonRepository,
+                usuarioRepository, negocio, clock);
+        return new PagoService(wompi, propiedades, resolucion, recurrente, cobroRepository,
+                salonRepository, new SalonMapper(clock), planService, negocio, clock);
     }
 
     private SuscripcionRequest pedido(Plan plan, Periodo periodo) {
@@ -203,5 +211,80 @@ class PagoServiceTest {
         when(salonRepository.findById(1L)).thenReturn(Optional.of(salon));
 
         assertThrows(ReglaNegocioException.class, () -> pagoService.cancelarRenovacion(1L));
+    }
+
+    private void enPlanSoloPagado(LocalDate vigenteHasta) {
+        salon.setPlan(Plan.SOLO);
+        salon.setPeriodo(Periodo.MENSUAL);
+        salon.setVigenteHasta(vigenteHasta);
+        salon.setRenovacionAutomatica(true);
+        salon.setFuentePagoId(3891L);
+        salon.setTipoMedioPago(MedioPago.CARD);
+        salon.setMedioPago("VISA •••• 4242");
+    }
+
+    private MedioPagoRequest medioNequi() {
+        return new MedioPagoRequest(MedioPago.NEQUI, "nequi_test_1", "acep", "datos", "Nequi •••• 1111");
+    }
+
+    @Test
+    void cambiarMedio_enGracia_cobraLaRenovacionDeInmediatoConElMedioNuevo() {
+        enPlanSoloPagado(HOY.minusDays(1));
+        when(salonRepository.findById(1L)).thenReturn(Optional.of(salon));
+        when(cobroRepository.existsBySalonIdAndEstado(1L, EstadoCobro.PENDIENTE)).thenReturn(false);
+        when(wompi.crearFuente(MedioPago.NEQUI, "nequi_test_1", "d@n.co", "acep", "datos")).thenReturn(77L);
+        when(cobroRepository.countBySalonIdAndOrigenAndCicloHasta(1L, OrigenCobro.RENOVACION, HOY.minusDays(1)))
+                .thenReturn(1L);
+        when(wompi.cobrar(eq(77L), eq(MedioPago.NEQUI), eq(39900), eq("d@n.co"), anyString()))
+                .thenReturn(new ClienteWompi.Transaccion("t-2", "APPROVED", null));
+
+        CambioMedioResponse respuesta = pagoService.cambiarMedio(1L, "d@n.co", medioNequi());
+
+        assertEquals(EstadoCobro.APROBADO, respuesta.cobro().estado());
+        assertEquals(OrigenCobro.RENOVACION, respuesta.cobro().origen());
+        assertEquals(2, respuesta.cobro().intento());
+        // El ciclo nuevo empieza el día siguiente al vencido (hoy), no se corre
+        assertEquals(LocalDate.of(2027, 1, 3), respuesta.salon().vigenteHasta());
+        assertFalse(respuesta.salon().enGracia());
+        assertEquals("Nequi •••• 1111", respuesta.salon().medioPago());
+        assertEquals(MedioPago.NEQUI, salon.getTipoMedioPago());
+    }
+
+    @Test
+    void cambiarMedio_conElPlanAlDia_soloCambiaLaFuenteSinCobrar() {
+        enPlanSoloPagado(HOY.plusDays(10));
+        when(salonRepository.findById(1L)).thenReturn(Optional.of(salon));
+        when(cobroRepository.existsBySalonIdAndEstado(1L, EstadoCobro.PENDIENTE)).thenReturn(false);
+        when(wompi.crearFuente(any(), anyString(), anyString(), anyString(), anyString())).thenReturn(77L);
+
+        CambioMedioResponse respuesta = pagoService.cambiarMedio(1L, "d@n.co", medioNequi());
+
+        assertNull(respuesta.cobro());
+        assertEquals(77L, salon.getFuentePagoId());
+        verify(wompi, never()).cobrar(anyLong(), any(), anyInt(), anyString(), anyString());
+    }
+
+    @Test
+    void cambiarMedio_sinPlanPagado_lanza409() {
+        when(salonRepository.findById(1L)).thenReturn(Optional.of(salon));
+
+        assertThrows(ReglaNegocioException.class, () -> pagoService.cambiarMedio(1L, "d@n.co", medioNequi()));
+    }
+
+    @Test
+    void cancelarRenovacion_quitaElCambioProgramado_yReanudarLaVuelveAEncender() {
+        enPlanSoloPagado(HOY.plusDays(10));
+        salon.programarCambio(Plan.SOLO, Periodo.ANUAL);
+        when(salonRepository.findById(1L)).thenReturn(Optional.of(salon));
+
+        SalonResponse cancelado = pagoService.cancelarRenovacion(1L);
+        assertFalse(cancelado.renovacionAutomatica());
+        assertNull(cancelado.planSiguiente());
+        assertNull(cancelado.proximoCobro());
+
+        SalonResponse reanudado = pagoService.reanudarRenovacion(1L);
+        assertTrue(reanudado.renovacionAutomatica());
+        assertEquals(HOY.plusDays(10), reanudado.proximoCobro());
+        assertThrows(ReglaNegocioException.class, () -> pagoService.reanudarRenovacion(1L));
     }
 }

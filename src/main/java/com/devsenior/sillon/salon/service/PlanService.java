@@ -84,13 +84,17 @@ public class PlanService {
         }
     }
 
-    /** Pone un plan pago (asignado a mano o pagado) con su cupo de IA completo. Termina la prueba si había. */
+    /**
+     * Pone un plan pago (asignado a mano o pagado) con su cupo de IA completo. Termina la prueba si había
+     * y quita el cambio programado: el plan nuevo ya es el que quedó (R54).
+     */
     public void activar(Salon salon, Plan plan, Periodo periodo, LocalDate vigenteHasta) {
         salon.setPlan(plan);
         salon.setPeriodo(periodo);
         salon.setVigenteHasta(vigenteHasta);
         salon.setCreditosIa(negocio.cupoIa(plan));
         salon.setEnPrueba(false);
+        salon.programarCambio(null, null);
     }
 
     /** Vuelve a GRATIS sin borrar nada del salón: ni citas, ni clientes, ni equipo (R51). */
@@ -101,6 +105,7 @@ public class PlanService {
         salon.setCreditosIa(0);
         salon.setEnPrueba(false);
         salon.setRenovacionAutomatica(false);
+        salon.programarCambio(null, null);
     }
 
     private PlanResponse describir(Plan plan) {
@@ -115,7 +120,7 @@ public class PlanService {
                 negocio.cupoIa(plan) > 0);
     }
 
-    private static String nombre(Plan plan) {
+    public static String nombre(Plan plan) {
         return switch (plan) {
             case GRATIS -> "Gratis";
             case SOLO -> "Solo";

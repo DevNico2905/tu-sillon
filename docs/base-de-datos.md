@@ -27,6 +27,10 @@ erDiagram
         varchar periodo "MENSUAL | ANUAL, null en GRATIS"
         date vigente_hasta "null en GRATIS"
         bigint fuente_pago_id "fuente de Wompi"
+        varchar tipo_medio_pago "CARD | NEQUI"
+        int dia_corte "día en que empieza cada ciclo"
+        varchar plan_siguiente "cambio programado, o null"
+        varchar periodo_siguiente "null si no hay cambio"
         boolean renovacion_automatica
         boolean en_prueba
         boolean prueba_usada "una prueba por salón"
@@ -88,6 +92,9 @@ erDiagram
         int monto "pesos, > 0"
         varchar medio "CARD | NEQUI"
         varchar estado "PENDIENTE | APROBADO | RECHAZADO"
+        varchar origen "SUSCRIPCION | RENOVACION | CAMBIO_PLAN"
+        int intento "1 a 4 en las renovaciones"
+        date ciclo_hasta "ciclo que renueva, solo en RENOVACION"
     }
     SESIONES_REFRESCO {
         bigint id PK
@@ -115,6 +122,8 @@ PostgreSQL **no crea índices automáticamente en las llaves foráneas**. Cada �
 | `idx_estilista_servicios_servicio` | Estilistas que ofrecen un servicio |
 | `idx_solicitudes_salon_fecha` | Bandeja de solicitudes, de la más reciente a la más antigua |
 | `idx_cobros_salon_fecha` | Historial de cobros del salón y buscar si hay uno en proceso |
+| `uk_cobros_un_pendiente_por_salon` (único parcial, `where estado = 'PENDIENTE'`) | Red de seguridad: un salón nunca tiene dos cobros en proceso, aunque el job y el dueño cobren al mismo tiempo (R52) |
+| `uk_cobros_renovacion_aprobada` (único parcial, solo renovaciones aprobadas) | Red de seguridad: un ciclo se renueva una sola vez (R52) |
 | `idx_sesion_familia` | Revocar una sesión completa |
 | `idx_sesion_expira_absoluto` | Limpieza diaria de sesiones vencidas |
 | `idx_sesion_usuario` | Sesiones de un usuario |
@@ -127,6 +136,7 @@ Las reglas viven en Java, pero la base de datos tiene una **segunda barrera** co
 
 - `check` en todos los enums: estado, origen, plan, rol, motivo.
 - `ck_citas_fin_despues_de_inicio`, `ck_servicios_duracion` (15 a 480), `ck_servicios_precio_positivo`, `ck_salones_creditos_no_negativos`, `ck_salones_horario` (apertura antes del cierre).
+- `ck_salones_cambio_completo` (plan y periodo siguientes van juntos) y `ck_cobros_ciclo_renovacion` (solo las renovaciones tienen `ciclo_hasta`).
 - Todas las constraints tienen nombre legible (`fk_citas_cliente`, `uk_salones_slug`…), así un error de PostgreSQL dice qué regla se violó.
 
 ## Flyway: reglas de trabajo

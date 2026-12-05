@@ -76,7 +76,7 @@ Desde el B14 hay tres planes (R45). Los precios están en pesos, incluyen IVA y 
 
 - **Gratis** incluye agenda, link de reservas, servicios, equipo y clientes. Las funciones con IA (chat de la página y recordatorios redactados) son de los planes pagos.
 - **Uso justo de IA:** cada salón tiene un cupo de respuestas por mes (R46). Es un control de costos interno, no un producto que se compra: no hay paquetes de créditos.
-- **Cobro:** con Wompi, con tarjeta o Nequi (R48, R49). La renovación automática llega con el B16.
+- **Cobro:** con Wompi, con tarjeta o Nequi (R48, R49). El plan se renueva solo con el medio guardado; si el cobro falla hay 7 días de gracia con reintentos (R52). El dueño puede cambiar el medio (R53) y cambiar de plan: subir aplica de inmediato con prorrateo y bajar se programa para el final del periodo (R54).
 - **Prueba gratis:** 14 días del plan Equipo, una por salón y sin tarjeta, con un cupo de IA de 200 respuestas (R50).
 
 ---
@@ -85,14 +85,14 @@ Desde el B14 hay tres planes (R45). Los precios están en pesos, incluyen IVA y 
 
 | Entidad (tabla) | Atributos | Relaciones |
 |---|---|---|
-| Salon (salones) | id, nombre, slug (único), ciudad, direccion, telefono, plan, creditosIa (cupo de IA del mes), periodo, vigenteHasta, fuentePagoId, medioPago, renovacionAutomatica, enPrueba, pruebaUsada, configuracion, fechaCreacion | Tiene usuarios, servicios, clientes, citas y solicitudes |
+| Salon (salones) | id, nombre, slug (único), ciudad, direccion, telefono, plan, creditosIa (cupo de IA del mes), periodo, vigenteHasta, fuentePagoId, tipoMedioPago, medioPago, diaCorte, planSiguiente, periodoSiguiente, renovacionAutomatica, enPrueba, pruebaUsada, configuracion, fechaCreacion | Tiene usuarios, servicios, clientes, citas y solicitudes |
 | ConfiguracionSalon (embebida) | horaApertura, horaCierre, abreDomingos, intervaloMinutos | @Embeddable dentro de Salon |
 | Usuario (usuarios) | id, nombre, email (único), password (BCrypt), rol, activo | ManyToOne Salon; ManyToMany Servicio (tabla estilista_servicios) |
 | Servicio (servicios) | id, nombre, descripcion, duracionMinutos, precio, activo | ManyToOne Salon |
 | Cliente (clientes) | id, nombre, telefono | ManyToOne Salon; teléfono único dentro de cada salón |
 | Cita (citas) | id, inicio, fin, precio, estado, origen, nota, fechaCreacion, fechaActualizacion | ManyToOne Salon, Cliente, Usuario (estilista), Servicio |
 | SolicitudContacto (solicitudes_contacto) | id, clienteNombre, clienteContacto, mensajes, motivo, estado, fechaCreacion | ManyToOne Salon |
-| Cobro (cobros) | id, referencia (única), wompiTransaccionId (única), plan, periodo, monto, medio, fuentePagoId, medioDescripcion, estado, motivo, fechaCreacion, fechaResolucion | ManyToOne Salon |
+| Cobro (cobros) | id, referencia (única), wompiTransaccionId (única), plan, periodo, monto, medio, fuentePagoId, medioDescripcion, estado, motivo, origen, intento, cicloHasta, fechaCreacion, fechaResolucion | ManyToOne Salon |
 
 ### Enumeraciones (todas con EnumType.STRING, sin tildes)
 
@@ -102,6 +102,7 @@ Desde el B14 hay tres planes (R45). Los precios están en pesos, incluyen IVA y 
 | Periodo | MENSUAL, ANUAL |
 | MedioPago | CARD, NEQUI |
 | EstadoCobro | PENDIENTE, APROBADO, RECHAZADO |
+| OrigenCobro | SUSCRIPCION, RENOVACION, CAMBIO_PLAN |
 | Rol | DUENO, ESTILISTA, ADMIN |
 | EstadoCita | PENDIENTE, CONFIRMADA, COMPLETADA, CANCELADA, NO_ASISTIO |
 | OrigenCita | SALON, EN_LINEA |
@@ -181,15 +182,34 @@ COMPLETADA, CANCELADA y NO_ASISTIO son finales. Cualquier otra transición: 409.
 - **R23 a R26** describían el cobro con Stripe y se retiraron en el B14.
 - **R48 Contratar con Wompi.** El navegador tokeniza la tarjeta o la cuenta Nequi directo con Wompi, usando la llave pública: los datos de la tarjeta nunca llegan a la API. El dueño acepta los términos y el tratamiento de datos de Wompi (`GET /api/pagos/aceptacion`). `POST /api/pagos/suscripcion` recibe plan, periodo, medio, token y aceptaciones. Con eso crea la fuente de pago (llave privada), guarda el cobro PENDIENTE y lo lanza con el precio del backend (R22), una referencia única y la firma de integridad; a las tarjetas las marca como recurrentes. Orden de validación:
   1. Plan SOLO o EQUIPO (409).
-  2. Sin un plan pagado vigente; la prueba gratis no cuenta (409). Cambiar de plan llega con el B16.
+  2. Sin un plan pagado vigente; la prueba gratis no cuenta (409). Para pasar de un plan pagado a otro está R54.
   3. Sin otro cobro en proceso (409).
   4. El plan permite los estilistas activos (409, R9).
   5. Wompi configurado (503).
 
   Si Wompi rechaza los datos del medio: 409. Si Wompi falla o las llaves son inválidas: 502.
-- **R49 Resultado del cobro.** Lo trae el webhook (`POST /api/pagos/webhook`) o, como respaldo, la consulta `GET /api/pagos/cobros/{id}`, que le pregunta a Wompi si el cobro sigue pendiente. Ambos usan el mismo código, y un cobro resuelto no se vuelve a aplicar. Si se aprueba: el plan queda activo desde hoy por un mes o un año (`vigenteHasta` es el último día pagado), con el cupo de IA completo, la renovación encendida, la fuente de pago y la descripción del medio guardadas, y la prueba gratis terminada si estaba en curso. Si se rechaza: el cobro queda RECHAZADO con el motivo de Wompi y el salón no cambia. El webhook verifica primero el checksum: SHA-256 de los valores de `signature.properties`, más `timestamp`, más el secreto de eventos, comparado en tiempo constante con `signature.checksum` y con la cabecera `X-Event-Checksum` si viene. Sin checksum válido: 400.
+- **R49 Resultado del cobro.** Lo trae el webhook (`POST /api/pagos/webhook`) o, como respaldo, la consulta `GET /api/pagos/cobros/{id}`, que le pregunta a Wompi si el cobro sigue pendiente. Ambos usan el mismo código, y un cobro resuelto no se vuelve a aplicar. Si se aprueba: el plan queda activo desde hoy por un mes o un año (`vigenteHasta` es el último día pagado; en las renovaciones, desde el día siguiente al ciclo renovado, R52), con el cupo de IA completo, la renovación encendida, la fuente de pago y la descripción del medio guardadas, y la prueba gratis terminada si estaba en curso. Si se rechaza: el cobro queda RECHAZADO con el motivo de Wompi y el salón no cambia. El webhook verifica primero el checksum: SHA-256 de los valores de `signature.properties`, más `timestamp`, más el secreto de eventos, comparado en tiempo constante con `signature.checksum` y con la cabecera `X-Event-Checksum` si viene. Sin checksum válido: 400.
 - **R50 Prueba gratis.** `POST /api/pagos/prueba`: plan EQUIPO por 14 días contando hoy, sin tarjeta, con 200 respuestas de IA, que se renuevan en ese mismo número si la prueba cruza el 1 del mes. Una por salón (409 "Ya usaste tu prueba gratis") y solo desde GRATIS (409). Pagar durante la prueba la termina y el plan pago empieza ese día.
-- **R51 Vencimiento.** Todos los días a las 00:10 de Bogotá pasan a GRATIS: las pruebas y los planes sin renovación cuyo `vigenteHasta` ya pasó, y los planes con renovación que llevan más de 7 días vencidos (en esos días de gracia, el B16 reintenta el cobro). No se borra nada del salón. `POST /api/pagos/suscripcion/cancelar` apaga la renovación: el plan sigue hasta `vigenteHasta`.
+- **R51 Vencimiento.** Todos los días a las 00:10 de Bogotá pasan a GRATIS: las pruebas y los planes sin renovación cuyo `vigenteHasta` ya pasó, y los planes con renovación que llevan más de 7 días vencidos (en esos días de gracia se reintenta el cobro, R52). No se borra nada del salón. `POST /api/pagos/suscripcion/cancelar` apaga la renovación: el plan sigue hasta `vigenteHasta`.
+
+- **R52 Renovación automática.** Todos los días a las 06:00 de Bogotá un job cobra el siguiente ciclo a la fuente guardada de cada salón con renovación (las pruebas no se renuevan). Intenta el último día pagado y, si el cobro falla, en los días 1, 3 y 5 de gracia; el día 8 el salón pasa a GRATIS (R51). Durante la gracia el plan sigue activo y `/api/salon` trae `enGracia: true`. Reglas:
+  - Cobra el precio del backend (R22) del plan actual o, si hay uno programado, del plan siguiente (R54).
+  - El ciclo nuevo empieza el día siguiente al ciclo renovado aunque se cobre en un reintento: pagar tarde no quita ni regala días. El día de corte se guarda (`diaCorte`) para que un corte el 31 se acomode a los meses cortos sin correrse.
+  - Nunca cobra dos veces: máximo un intento por día, nada si el ciclo ya está renovado o en proceso, y nada si el salón tiene otro cobro en proceso. La base de datos lo respalda con índices únicos parciales.
+  - Si Wompi rechaza los datos, el cobro queda RECHAZADO y cuenta como intento. Si Wompi no responde, el cobro queda en proceso con su referencia para que lo confirme el webhook; si en 24 horas nadie lo confirma, queda RECHAZADO.
+  - El mismo job le pregunta a Wompi por los cobros que siguen en proceso (respaldo del webhook, R49).
+  - Si el plan no cambia, la renovación conserva el cupo de IA que queda; el cupo se renueva el día 1 (R46).
+- **R53 Medio de pago y renovación.** `PUT /api/pagos/medio` reemplaza la fuente guardada, con token y aceptaciones nuevas como en R48. Exige un plan pagado con renovación (409) y que no haya otro cobro en proceso (409). Si el salón está en gracia, cobra la renovación de inmediato con el medio nuevo; si Wompi no responde, no cambia nada (502). `POST /api/pagos/suscripcion/reanudar` vuelve a encender la renovación de un plan pagado y vigente que tenga fuente (409 si no). Cancelar la renovación también quita el cambio de plan programado.
+- **R54 Cambio de plan.** `POST /api/pagos/cambio-plan` con plan y periodo. Orden de validación:
+  1. Plan SOLO o EQUIPO (409: para volver a Gratis se cancela la renovación).
+  2. Plan pagado con Sillón, vigente (no en gracia) y con renovación (409).
+  3. Distinto del plan actual (409).
+  4. Sin otro cobro en proceso (409).
+  5. El plan permite los estilistas activos (409, R9).
+  6. Si toca cobrar, Wompi configurado (503).
+
+  **Subir** (plan mayor, o el mismo plan de mensual a anual) aplica de inmediato: se cobra el precio del plan nuevo menos lo no usado del actual (precio × días por usar, hoy incluido ÷ días del ciclo), y el ciclo nuevo empieza hoy. Ejemplo: Solo mensual con 15 de 30 días por usar deja un crédito de 19.950; pasar a Equipo mensual cuesta 59.950. Si el cobro queda por debajo de 5.000 pesos, el cambio se programa en lugar de cobrarse. **Bajar** (plan menor, o de anual a mensual) se programa para el final del periodo, sin reembolso: la renovación cobra el plan nuevo. Mientras haya un cambio a SOLO programado no se pueden activar más estilistas de los que permite (409). `DELETE /api/pagos/cambio-plan` quita el cambio programado (409 si no hay).
+- **R55 Correr los jobs a mano.** `POST /api/admin/pagos/jobs` (ADMIN) corre el vencimiento (R51) y la renovación (R52), en ese orden, por ejemplo después de una caída. Es seguro repetirlo: las reglas de R52 impiden cobrar dos veces.
 
 ### 8.7 Inteligencia artificial
 
@@ -296,7 +316,7 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 
 | Método y ruta | Recibe | Responde |
 |---|---|---|
-| GET /api/salon | — | 200: id, nombre, slug, ciudad, direccion, telefono, plan, creditosIa (cupo de IA que queda este mes, R46), configuracion {horaApertura, horaCierre, abreDomingos, intervaloMinutos}, fechaCreacion, periodo y vigenteHasta (null en GRATIS, R45), enPrueba, pruebaUsada, renovacionAutomatica, medioPago (R48 a R50) |
+| GET /api/salon | — | 200: id, nombre, slug, ciudad, direccion, telefono, plan, creditosIa (cupo de IA que queda este mes, R46), configuracion {horaApertura, horaCierre, abreDomingos, intervaloMinutos}, fechaCreacion, periodo y vigenteHasta (null en GRATIS, R45), enPrueba, pruebaUsada, renovacionAutomatica, medioPago (R48 a R50), enGracia, proximoCobro (próximo intento de renovación; null si no se renueva), planSiguiente y periodoSiguiente (cambio programado) (R52 a R54) |
 | PUT /api/salon | nombre (máx. 100), ciudad (máx. 60), direccion (máx. 150), telefono (máx. 30), todos obligatorios (R44) | 200 salón actualizado · 400 |
 | PUT /api/salon/configuracion | horaApertura, horaCierre, abreDomingos, intervaloMinutos (15 a 60), todos obligatorios | 200 salón actualizado · 400 · 409 |
 
@@ -357,10 +377,14 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 | Método y ruta | Cuerpo | Responde |
 |---|---|---|
 | GET /aceptacion | — | 200: llavePublica, aceptacion, enlaceTerminos, aceptacionDatos, enlaceDatos · 502 · 503 |
-| POST /suscripcion | plan, periodo, medio (CARD o NEQUI), token, aceptacion, aceptacionDatos, descripcionMedio (opcional, máx. 40) | 200: cobro (id, referencia, plan, periodo, monto, medio, medioDescripcion, estado, motivo, fechas) · 400 · 409 · 502 · 503 (R48) |
+| POST /suscripcion | plan, periodo, medio (CARD o NEQUI), token, aceptacion, aceptacionDatos, descripcionMedio (opcional, máx. 40) | 200: cobro (id, referencia, plan, periodo, monto, medio, medioDescripcion, estado, motivo, fechas, origen, intento) · 400 · 409 · 502 · 503 (R48) |
 | GET /cobros | — | 200 cobros del salón, el más reciente primero |
 | GET /cobros/{id} | — | 200 cobro (si está pendiente, consulta a Wompi, R49) · 404 |
 | POST /suscripcion/cancelar | — | 200 salón · 409 si no tiene renovación activa |
+| POST /suscripcion/reanudar | — | 200 salón · 409 (R53) |
+| PUT /medio | medio, token, aceptacion, aceptacionDatos, descripcionMedio (opcional) | 200: salon, cobro (solo si estaba en gracia) · 400 · 409 · 502 · 503 (R53) |
+| POST /cambio-plan | plan, periodo | 200: resultado (INMEDIATO o PROGRAMADO), cobro (solo si es inmediato), salon · 400 · 409 · 502 · 503 (R54) |
+| DELETE /cambio-plan | — | 200 salón · 409 si no hay cambio programado (R54) |
 | POST /prueba | — | 200 salón en prueba · 409 (R50) |
 | POST /webhook (público) | Evento de Wompi, crudo, y cabecera `X-Event-Checksum` opcional | 200: recibido, aplicado · 400 checksum inválido (R49) |
 
@@ -370,6 +394,7 @@ En validación, `mensaje` lista los campos que fallaron con su mensaje, separado
 |---|---|
 | GET /salones | 200 todos los salones · 403 para otros roles |
 | PUT /salones/{id}/plan | plan (obligatorio), periodo y vigenteHasta (obligatorios en planes pagos) → 200 salón · 400 · 404 · 409 (R47) |
+| POST /pagos/jobs | — → 200: pendientesResueltos, renovacionesIntentadas, aprobadas, rechazadas, enProceso, vencidos (R55) |
 
 ---
 

@@ -20,4 +20,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<Usuario> findBySalonIdAndRolAndActivoTrueOrderByNombreAsc(Long salonId, Rol rol);
 
     Optional<Usuario> findByIdAndSalonIdAndRol(Long id, Long salonId, Rol rol);
+
+    /** El dueño del salón: su correo va en los cobros que hace el job (R52). */
+    Optional<Usuario> findFirstBySalonIdAndRolOrderByIdAsc(Long salonId, Rol rol);
 }
