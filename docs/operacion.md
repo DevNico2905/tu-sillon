@@ -125,4 +125,7 @@ Ningún proveedor respondió. Busca en el log `IA falló`:
 |---|---|---|
 | PRs de Dependabot | Semanal (lunes) | Revisar el changelog de la dependencia y hacer merge si el CI sale en verde. Las versiones mayores van con más calma |
 | Limpieza de sesiones | Automática, diaria (3:30 a. m.) | `SesionService.limpiarVencidas` |
+| Planes vencidos a Gratis | Automática, diaria (00:10) | `VencimientoService.vencer` (R51) |
+| Renovaciones y cobros en proceso | Automática, diaria (06:00) | `RenovacionService.ejecutar` (R52). Busca en el log `Renovaciones:` el resumen del día y `No se pudo renovar` los errores |
+| Correr los jobs de cobro a mano | Después de una caída que se haya saltado las 00:10 o las 06:00 | `POST /api/admin/pagos/jobs` con un token ADMIN (R55). Es seguro repetirlo |
 | Revisar los logs de `Reuso de refresh token` | Semanal | Muchos casos indican robo o un bug del front |

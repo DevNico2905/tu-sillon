@@ -19,6 +19,7 @@ import com.devsenior.sillon.compartido.config.NegocioProperties;
 import com.devsenior.sillon.compartido.excepcion.PagoRequeridoException;
 import com.devsenior.sillon.compartido.excepcion.RecursoNoEncontradoException;
 import com.devsenior.sillon.compartido.excepcion.ReglaNegocioException;
+import com.devsenior.sillon.salon.model.Periodo;
 import com.devsenior.sillon.salon.model.Plan;
 import com.devsenior.sillon.salon.model.Salon;
 import com.devsenior.sillon.salon.service.SalonService;
@@ -89,6 +90,19 @@ class EstilistaServiceTest {
                 () -> estilistaService.crear(SALON_ID, request(10L)));
 
         assertTrue(error.getMessage().contains("plan Equipo"));
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void crear_enEquipoConCambioASoloProgramado_lanza409YNoGuarda() {
+        salon.setPlan(Plan.EQUIPO);
+        salon.programarCambio(Plan.SOLO, Periodo.MENSUAL);
+        when(usuarioRepository.countBySalonIdAndRolAndActivoTrue(SALON_ID, Rol.ESTILISTA)).thenReturn(1L);
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> estilistaService.crear(SALON_ID, request(10L)));
+
+        assertTrue(error.getMessage().contains("Cancela el cambio de plan"));
         verify(usuarioRepository, never()).save(any());
     }
 

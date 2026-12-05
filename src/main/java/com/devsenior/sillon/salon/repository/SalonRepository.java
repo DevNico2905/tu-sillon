@@ -45,4 +45,19 @@ public interface SalonRepository extends JpaRepository<Salon, Long> {
               and (s.enPrueba = true or s.renovacionAutomatica = false or s.vigenteHasta < :limiteGracia)
             """)
     List<Salon> buscarVencidos(@Param("hoy") LocalDate hoy, @Param("limiteGracia") LocalDate limiteGracia);
+
+    /**
+     * Salones con renovación automática cuyo ciclo termina entre {@code desde} y {@code hasta} (R52).
+     * El job decide después si hoy es día de intento.
+     */
+    @Query("""
+            select s.id from Salon s
+            where s.plan <> com.devsenior.sillon.salon.model.Plan.GRATIS
+              and s.enPrueba = false
+              and s.renovacionAutomatica = true
+              and s.fuentePagoId is not null
+              and s.vigenteHasta between :desde and :hasta
+            order by s.id
+            """)
+    List<Long> buscarParaRenovar(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 }

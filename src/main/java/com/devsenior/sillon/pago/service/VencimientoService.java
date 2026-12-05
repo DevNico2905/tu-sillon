@@ -1,6 +1,7 @@
 package com.devsenior.sillon.pago.service;
 
 import com.devsenior.sillon.salon.model.Salon;
+import com.devsenior.sillon.salon.model.Vigencia;
 import com.devsenior.sillon.salon.repository.SalonRepository;
 import com.devsenior.sillon.salon.service.PlanService;
 import java.time.Clock;
@@ -15,12 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Todos los días a las 00:10 de Bogotá pasa a GRATIS los planes vencidos (R51): pruebas y planes sin
  * renovación al día siguiente de vigenteHasta; planes con renovación, después de los días de gracia
- * (en ese tiempo el B16 reintenta el cobro). No se borra nada del salón.
+ * (en ese tiempo RenovacionService reintenta el cobro, R52). No se borra nada del salón.
  */
 @Service
 public class VencimientoService {
 
-    public static final int DIAS_GRACIA = 7;
+    public static final int DIAS_GRACIA = Vigencia.DIAS_GRACIA;
 
     private static final Logger log = LoggerFactory.getLogger(VencimientoService.class);
 

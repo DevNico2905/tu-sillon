@@ -1,5 +1,6 @@
 package com.devsenior.sillon.salon.model;
 
+import com.devsenior.sillon.pago.model.MedioPago;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -60,6 +61,23 @@ public class Salon {
     /** Descripción del medio para mostrar, por ejemplo "VISA •••• 4242" o "Nequi •••• 1111". */
     @Column(length = 40)
     private String medioPago;
+
+    /** Tipo de la fuente guardada: la renovación lo necesita para cobrar (R52). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private MedioPago tipoMedioPago;
+
+    /** Día del mes en que empieza cada ciclo pagado. Evita que la fecha de corte se corra en meses cortos. */
+    private Integer diaCorte;
+
+    /** Plan menor programado para el final del periodo (R54). Null si no hay cambio programado. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Plan planSiguiente;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Periodo periodoSiguiente;
 
     @Column(nullable = false)
     private boolean renovacionAutomatica;
@@ -201,6 +219,45 @@ public class Salon {
 
     public void setPruebaUsada(boolean pruebaUsada) {
         this.pruebaUsada = pruebaUsada;
+    }
+
+    public MedioPago getTipoMedioPago() {
+        return tipoMedioPago;
+    }
+
+    public void setTipoMedioPago(MedioPago tipoMedioPago) {
+        this.tipoMedioPago = tipoMedioPago;
+    }
+
+    public Integer getDiaCorte() {
+        return diaCorte;
+    }
+
+    public void setDiaCorte(Integer diaCorte) {
+        this.diaCorte = diaCorte;
+    }
+
+    public Plan getPlanSiguiente() {
+        return planSiguiente;
+    }
+
+    public Periodo getPeriodoSiguiente() {
+        return periodoSiguiente;
+    }
+
+    /** Programa (o con nulls, quita) el cambio de plan del final del periodo. */
+    public void programarCambio(Plan plan, Periodo periodo) {
+        this.planSiguiente = plan;
+        this.periodoSiguiente = periodo;
+    }
+
+    public boolean tieneCambioProgramado() {
+        return planSiguiente != null;
+    }
+
+    /** Tiene un plan pagado (no la prueba), con o sin vigencia. */
+    public boolean tienePlanPagado() {
+        return plan != Plan.GRATIS && !enPrueba && vigenteHasta != null;
     }
 
     public ConfiguracionSalon getConfiguracion() {
